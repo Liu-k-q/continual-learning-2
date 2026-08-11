@@ -1,13 +1,13 @@
-% =======================================================
-% FACADE：IEEE Embodied AI 2026 投稿骨架中文版 (IEEEtran)
-% =======================================================
-\documentclass[10pt, conference]{IEEEtran}
-\usepackage[UTF8]{ctex}
-
-% 数学与字体
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage[UTF8, scheme=plain]{ctex}
+\usepackage{cite}
 \usepackage{amsmath, amssymb, amsfonts, bm}
-
-% 表格
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{array}
@@ -20,47 +20,12 @@
     round-mode = places,
     round-precision = 2
 }
-
-% 图形
-\usepackage{graphicx}
 \graphicspath{{./}{paper/}{outputs/embodied_ego_p0_analysis/}{outputs/threshold_sweep_fast_e3/combined_figures/}{outputs/figures/}{outputs/threshold_sweep_fast/combined_figures/}{outputs/fig2_proposals/}{../outputs/embodied_ego_p0_analysis/}{../outputs/threshold_sweep_fast_e3/combined_figures/}{../outputs/figures/}{../outputs/threshold_sweep_fast/combined_figures/}{../outputs/fig2_proposals/}}
-\usepackage{xcolor}
-\usepackage{placeins}
-
-% ---------- 浮动体排版优化（消除 "Text page contains only floats"）----------
-\renewcommand{\topfraction}{0.85}            % 单栏顶部浮动体最大占比
-\renewcommand{\bottomfraction}{0.70}         % 单栏底部浮动体最大占比
-\renewcommand{\textfraction}{0.05}           % 页面正文最小占比（允许图文同页）
-\renewcommand{\floatpagefraction}{0.85}      % 浮动体独占页门槛（避免稀疏浮动页）
-\renewcommand{\dbltopfraction}{0.90}         % 双栏顶部浮动体最大占比
-\renewcommand{\dblfloatpagefraction}{0.85}   % 双栏浮动体独占页门槛
-\setcounter{topnumber}{3}
-\setcounter{bottomnumber}{2}
-\setcounter{totalnumber}{6}
-\setcounter{dbltopnumber}{2}
-
-% 超链接
-\usepackage{hyperref}
-\hypersetup{
-    colorlinks = true,
-    linkcolor  = blue,
-    citecolor  = blue,
-    urlcolor   = blue,
-    pdfborder  = {0 0 0}
-}
-
-% 列表
-\usepackage{enumitem}
-\setlist{nosep, leftmargin=*, itemsep=0.2em}
-
-% 表下注释
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \newcommand{\tabnote}[1]{\vspace{0.25em}\par\footnotesize\emph{注：}#1}
 
-% 关键词
-\def\IEEEkeywordsname{关键词}
-
-% ---------- 文档信息 ----------
-\title{\textbf{FACADE：面向长期具身端侧感知部署的 LoRA 功能原子复用}}
+\title{FACADE：面向长期具身端侧感知部署的 LoRA 功能原子复用}
 \author{\IEEEauthorblockN{Xiangyuan Zhu\IEEEauthorrefmark{1},
 Yulong Chen\IEEEauthorrefmark{1},
 Kangquan Liu\IEEEauthorrefmark{1},
@@ -68,14 +33,13 @@ Zhuoqian Xie\IEEEauthorrefmark{1},
 Shiru Li\IEEEauthorrefmark{1}}
 \IEEEauthorblockA{\IEEEauthorrefmark{1}School of Computer Science and Software, Zhaoqing University, Zhaoqing, Guangdong, China 516061\\
 Corresponding author: zxycs@zqu.edu.cn}}
-\date{}
 
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-长期端侧具身感知需要持续适配第一视角视觉模型，但为每个任务保存独立 LoRA adapter 会使推理期 footprint 线性增长。本文提出 \textbf{FACADE}（Functional Alignment-based Continual Adaptive DEcomposition），将 LoRA rank-one component 建模为可路由 functional atom，并用统一 probe buffer 上的 residual-response signature 发现跨任务可复用 atoms。在冻结 ViT-B/16 的五个 task-incremental 序列上，FACADE 接近 Independent LoRA 精度并降低推理 components；ImageNet-R 40T 的 component ratio 为 0.803，FACADE-Mem 进一步将 ratio 降至约 $0.28$--$0.31$。结果表明，rank-component 级功能对齐可利用第一视角任务流中的适配冗余，为端侧持续视觉适配提供可调的 memory--accuracy trade-off。
+长期端侧具身感知需要持续适配第一视角视觉模型，但为每个任务保存独立 LoRA adapter 会使推理期 footprint 线性增长。本文提出 FACADE（Functional Alignment-based Continual Adaptive DEcomposition），将 LoRA rank-one component 建模为可路由 functional atom，并用统一 probe buffer 上的 residual-response signature 发现跨任务可复用 atoms。在冻结 ViT-B/16 的五个 task-incremental 序列上，FACADE 接近 Independent LoRA 精度并降低推理 components；ImageNet-R 40T 的 component ratio 为 0.803，FACADE-Mem 进一步将 ratio 降至约 0.28--0.31。结果表明，rank-component 级功能对齐可利用第一视角任务流中的适配冗余，为端侧持续视觉适配提供可调的 memory--accuracy trade-off。
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -99,7 +63,7 @@ Corresponding author: zxycs@zqu.edu.cn}}
 
 本文主要贡献如下：
 
-\begin{enumerate}[label=(\arabic*), leftmargin=*, itemsep=0.25em]
+\begin{enumerate}
 
     \item \textbf{部署导向设定}。将长期第一视角具身感知中的 PEFT 适配表述为 inference-time adapter footprint 管理问题。
 
