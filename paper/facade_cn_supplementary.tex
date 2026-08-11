@@ -1,0 +1,116 @@
+\documentclass[10pt, conference]{IEEEtran}
+\usepackage[UTF8]{ctex}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\graphicspath{{../outputs/threshold_sweep_fast_e3/combined_figures/}{../outputs/threshold_sweep_fast/combined_figures/}{../插图/}}
+
+\newcommand{\tabnote}[1]{\vspace{0.25em}\par\footnotesize\emph{注：}#1}
+
+\title{FACADE 补充材料}
+\author{LKQ}
+
+\begin{document}
+\maketitle
+
+\section{补充诊断说明}
+
+我们在 CIFAR-100 20T 和 ImageNet-R 40T 上测试了 L2P 与 DualPrompt 的统一轻量协议适配版本，二者明显低于 LoRA-based methods。由于 prompt baselines 并非本文核心比较对象，且未按官方完整协议复现，主文不将其作为核心比较，仅作为补充诊断说明。
+
+\section{Shared Atom 统计}
+
+\begin{table*}[!t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\caption{FACADE 的 shared atom 发现与复用统计。}
+\label{tab:mechanism_app_cn}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lS[table-format=3.0]S[table-format=4.0]S[table-format=3.0]S[table-format=4.0]S[table-format=1.2]S[table-format=2.0]@{}}
+\toprule
+数据集 & {Shared} & {Private} & {Prom.} & {Align.} & {Usage Mean} & {Usage Max} \\
+\midrule
+CIFAR-100 20T & 107 & 1480 & 120 & 333 & 4.11 & 34 \\
+ImageNet-R 10T & 29 & 875 & 30 & 56 & 2.93 & 10 \\
+ImageNet-R 20T & 100 & 1603 & 106 & 217 & 3.17 & 11 \\
+ImageNet-R 40T & 343 & 2031 & 360 & 1466 & 5.27 & 67 \\
+\bottomrule
+\end{tabular*}
+\tabnote{Usage 表示每个 shared atom 被任务路由复用的次数。}
+\end{table*}
+
+\section{Forgetting 诊断}
+
+\begin{table*}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{主实验中的 forgetting 诊断。}
+\label{tab:forgetting_app_cn}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llc@{}}
+\toprule
+数据集 & 方法 & {Forgetting} \\
+\midrule
+\multirow{5}{*}{CIFAR-100 20T}
+& Linear Probe & $0.00\pm0.00$ \\
+& Independent LoRA & $0.00\pm0.00$ \\
+& DualLoRA & $2.49\pm0.90$ \\
+& InfLoRA & $0.00\pm0.00$ \\
+& FACADE & $0.00\pm0.00$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 10T}
+& Linear Probe & $0.00\pm0.00$ \\
+& Independent LoRA & $0.00\pm0.00$ \\
+& DualLoRA & $2.24\pm0.88$ \\
+& InfLoRA & $0.00\pm0.00$ \\
+& FACADE & $0.00\pm0.00$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 20T}
+& Linear Probe & $0.00\pm0.00$ \\
+& Independent LoRA & $0.00\pm0.00$ \\
+& DualLoRA & $4.48\pm2.36$ \\
+& InfLoRA & $0.00\pm0.00$ \\
+& FACADE & $0.00\pm0.00$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 40T}
+& Linear Probe & $0.00\pm0.00$ \\
+& Independent LoRA & $0.00\pm0.00$ \\
+& DualLoRA & $4.09\pm0.77$ \\
+& InfLoRA & $0.00\pm0.00$ \\
+& FACADE & $0.00\pm0.00$ \\
+\bottomrule
+\end{tabular*}
+\tabnote{Forgetting 以百分比表示，基于 seeds 0/1/2 计算。}
+\end{table*}
+
+\section{阈值敏感性图}
+
+\begin{figure*}[!t]
+    \centering
+    \begin{subfigure}[b]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{threshold_acc_tau_sh.pdf}
+        \caption{固定 $\tau_{\mathrm{cand}}=0.7$，扫描 $\tau_{\mathrm{sh}}$ 的 Avg Acc}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{threshold_acc_tau_cand.pdf}
+        \caption{固定 $\tau_{\mathrm{sh}}=0.7$，扫描 $\tau_{\mathrm{cand}}$ 的 Avg Acc}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{threshold_memory_tau_sh.pdf}
+        \caption{固定 $\tau_{\mathrm{cand}}=0.7$，扫描 $\tau_{\mathrm{sh}}$ 的 memory ratio}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{threshold_memory_tau_cand.pdf}
+        \caption{固定 $\tau_{\mathrm{sh}}=0.7$，扫描 $\tau_{\mathrm{cand}}$ 的 memory ratio}
+    \end{subfigure}
+    \caption{FACADE 对两个功能匹配阈值的解耦敏感性分析。Memory ratio 表示推理阶段 components 相对于同设置 rank-4 Independent LoRA 的比例。}
+\end{figure*}
+
+\end{document}

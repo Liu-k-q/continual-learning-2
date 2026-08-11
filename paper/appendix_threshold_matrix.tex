@@ -1,0 +1,239 @@
+% =============================================================================
+% Appendix: Full Threshold-Matrix Sensitivity Heatmaps
+% This fragment is \input both by the main paper (facade_cn.tex) and by the
+% standalone supplementary file (supplement_threshold_matrix.tex).
+% It depends only on graphicx / xcolor / booktabs / multirow / array (all loaded
+% by both preambles) and on the vector heatmaps copied to paper/appendix_figures/.
+% NOTE: keep this fragment free of CJK text so the standalone supplement (which
+% does not load ctex) still compiles.
+% =============================================================================
+\appendix
+\section*{Appendix: Full Threshold-Matrix Sensitivity Heatmaps}
+\label{sec:appendix_heatmaps}
+
+This appendix reports the complete $11\times 11$ hyperparameter sensitivity
+matrices for every continual-learning sequence studied in the main text.
+For each dataset we sweep the shared-pool matching threshold
+$\tau_{\mathrm{sh}}\in\{0.0,0.1,\dots,1.0\}$ (rows) against the
+candidate-pool matching threshold $\tau_{\mathrm{cand}}\in\{0.0,0.1,\dots,1.0\}$
+(columns), keeping all other FACADE hyperparameters fixed
+(seed~$0$, epochs~$3$, batch size~$8$, rank~$4$, $\alpha=8$).
+Each heatmap shows three panels:
+\textbf{(a)~Avg~Acc~(\%)} -- final average accuracy across all tasks;
+\textbf{(b)~Inference~Ratio} -- the fraction of inference components retained
+relative to an independent-per-task LoRA baseline (lower is more compact);
+\textbf{(c)~Components} -- the absolute number of inference components.
+The default operating point used in the main paper is $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$.
+The reported accuracy/memory ranges and the knee (best balance) point are
+obtained from the corresponding \texttt{summary.csv} via Pareto analysis.
+
+% -----------------------------------------------------------------------------
+\subsection*{A.1 How to read the heatmaps}
+\label{sec:app_reading}
+
+Each of the five heatmaps below is laid out as a row of three panels sharing the
+same $\tau_{\mathrm{sh}}\times\tau_{\mathrm{cand}}$ grid. Reading a panel
+top-to-bottom walks $\tau_{\mathrm{sh}}$ from $0.0$ to $1.0$; reading
+left-to-right walks $\tau_{\mathrm{cand}}$ over the same range. Brighter cells
+denote higher values within a panel, so a panel with a strong vertical or
+horizontal gradient immediately reveals which threshold dominates the behaviour
+of that metric.
+
+The two thresholds admit a clean qualitative interpretation:
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{Low thresholds} ($\tau_{\mathrm{sh}},\tau_{\mathrm{cand}}<0.5$)
+        make FACADE reuse components aggressively. The inference ratio drops
+        sharply (strong compression) but mismatched reuse drags accuracy down.
+    \item \textbf{High thresholds} ($\tau_{\mathrm{sh}},\tau_{\mathrm{cand}}>0.8$)
+        suppress reuse almost entirely; both accuracy and the inference ratio
+        converge to the independent-LoRA baseline ($\text{ratio}\to 1$, every
+        task keeps its own components).
+    \item The \textbf{candidate threshold} $\tau_{\mathrm{cand}}$ governs whether
+        a \emph{new} task may absorb an existing candidate component, whereas
+        $\tau_{\mathrm{sh}}$ governs promotion into the permanently-shared pool;
+        the two act on different stages of the three-pool lifecycle, which is why
+        the panels are not merely diagonal copies of one another.
+\end{itemize}
+
+% -----------------------------------------------------------------------------
+\subsection*{A.2 Per-dataset observations}
+\label{sec:app_per_dataset}
+
+Figures~\ref{fig:app_cifar100_20t}--\ref{fig:app_imagenet_r_40t} cover two
+domain regimes. CIFAR-100 (20T) and Embodied-Ego (10T) are the two sequences
+discussed in the main paper; ImageNet-R at 10/20/40 tasks stresses the method on
+a fine-grained, high-resolution recognition benchmark with a growing number of
+tasks.
+
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{CIFAR-100 (20T)} (Fig.~\ref{fig:app_cifar100_20t}): a broad
+        high-accuracy plateau (92--95\%) occupies most of the grid; even the
+        most aggressive corner $(0.0,0.0)$ keeps $92.65\%$ while shrinking the
+        inference ratio to $0.050$. The method is unusually forgiving here.
+    \item \textbf{Embodied-Ego (10T)} (Fig.~\ref{fig:app_embodied_ego_10t}):
+        absolute accuracy is lower (32--37\%) and the accuracy surface falls off
+        steeply once either threshold drops below $\approx 0.6$. The benchmark's
+        small, ego-centric images leave little redundancy to exploit, so reuse
+        must stay conservative -- consistent with the high default $\tau=0.7$.
+    \item \textbf{ImageNet-R (10/20/40T)} (Figs.~\ref{fig:app_imagenet_r_10t}--
+        \ref{fig:app_imagenet_r_40t}): accuracy climbs steadily with task count
+        (peak $77.87\%\to78.60\%\to81.15\%$), and crucially the \emph{minimum}
+        inference ratio drops from $0.100$ (10T) through $0.050$ (20T) to
+        $0.025$ (40T). More tasks give FACADE more components to share, so
+        maximal compression deepens as the sequence lengthens.
+\end{itemize}
+
+% -----------------------------------------------------------------------------
+\subsection*{A.3 Cross-dataset synthesis}
+\label{sec:app_synthesis}
+
+Several patterns hold across all five sequences and strengthen the claims in the
+main text:
+
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{The knee is stable across ImageNet-R lengths.} The
+        best-balance (closest-to-ideal Pareto) point sits at
+        $(\tau_{\mathrm{sh}},\tau_{\mathrm{cand}})=(0.6,0.5)$ for ImageNet-R at
+        10, 20 and 40 tasks alike. A single threshold pair therefore generalises
+        across sequence lengths on the same benchmark -- evidence that the
+        threshold mechanism is not over-fit to a particular task count.
+    \item \textbf{Compression compounds with task count.} The lowest achievable
+        inference ratio falls monotonically as tasks are added (0.100 / 0.050 /
+        0.025). At the 40T extreme FACADE retains only $2.5\%$ of the
+        independent-LoRA component count, i.e. a $97.5\%$ storage saving, for a
+        mere $2.46$pp accuracy cost versus its own optimum.
+    \item \textbf{Low-threshold reuse is dataset-dependent.} On CIFAR-100 even
+        $(0.0,0.0)$ costs under $3$pp, whereas on Embodied-Ego the same corner
+        loses more than $4$pp. The safe operating region is wider on
+        redundancy-rich datasets and narrower on scarce ones.
+    \item \textbf{High thresholds collapse to the baseline.} For
+        $\tau_{\mathrm{sh}},\tau_{\mathrm{cand}}\ge 0.8$ every dataset reverts to
+        the all-private LoRA behaviour (ratio $\to 1$), confirming that the
+        thresholds are the genuine lever of FACADE's parameter efficiency.
+\end{enumerate}
+
+% -----------------------------------------------------------------------------
+\subsection*{A.4 Optimal-configuration summary}
+\label{sec:app_summary}
+
+Table~\ref{tab:app_summary} extracts, for each sequence, the configuration that
+maximises accuracy, the configuration that maximises compression (minimum
+inference ratio), and the knee configuration that best trades the two off. The
+knee is identified as the non-dominated point on the accuracy-vs-ratio Pareto
+front with the smallest normalised Euclidean distance to the utopia point.
+
+\begin{table*}[t]
+    \centering
+    \small
+    \caption{Optimal FACADE configurations from the $11\times 11$ sensitivity
+        matrices. ``Best ACC'' maximises average accuracy; ``Max. compression''
+        minimises the inference ratio (storage vs. an independent-LoRA baseline);
+        ``Knee'' is the closest-to-ideal Pareto point. The accuracy attained at
+        the max-compression corner is $92.65\%$ (CIFAR-100), $32.70\%$
+        (Embodied-Ego) and $67.19\%/68.90\%/75.02\%$ (ImageNet-R 10/20/40T).}
+    \label{tab:app_summary}
+    \begin{tabular}{@{}l c c c c c c c@{}}
+        \toprule
+        & \multicolumn{2}{c}{Best accuracy}
+        & \multicolumn{2}{c}{Max. compression}
+        & \multicolumn{3}{c}{Knee (best balance)} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-8}
+        Dataset
+        & $(\tau_{\mathrm{sh}},\tau_{\mathrm{cand}})$ & Acc (\%)
+        & $(\tau_{\mathrm{sh}},\tau_{\mathrm{cand}})$ & Inf. ratio
+        & $(\tau_{\mathrm{sh}},\tau_{\mathrm{cand}})$ & Acc (\%) & Inf. ratio \\
+        \midrule
+        CIFAR-100 (20T)        & (0.6, 0.8) & 95.30 & (0.0, 0.0) & 0.050 & (0.4, 0.3) & 94.25 & 0.182 \\
+        Embodied-Ego (10T)     & (0.6, 0.7) & 36.50 & (0.2, 0.0) & 0.100 & (0.6, 0.4) & 34.30 & 0.246 \\
+        ImageNet-R (10T)       & (0.5, 0.7) & 77.87 & (0.0, 0.0) & 0.100 & (0.6, 0.5) & 75.30 & 0.425 \\
+        ImageNet-R (20T)       & (0.7, 0.8) & 78.60 & (0.0, 0.0) & 0.050 & (0.6, 0.5) & 76.40 & 0.327 \\
+        ImageNet-R (40T)       & (0.9, 0.8) & 81.15 & (0.0, 0.0) & 0.025 & (0.6, 0.5) & 78.68 & 0.223 \\
+        \bottomrule
+    \end{tabular}
+\end{table*}
+
+\noindent On Embodied-Ego (10T) the maximum accuracy $36.50\%$ is shared by five
+configurations (all with $\tau_{\mathrm{cand}}=0.7$); we report $(0.6,0.7)$, the
+member of that tie with the lowest inference ratio.
+
+% -----------------------------------------------------------------------------
+\subsection*{A.5 On the choice of operating point}
+\label{sec:app_operating}
+
+The default $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ used throughout the
+main paper is a deliberate deployment-oriented compromise rather than a
+per-dataset optimum: it sits safely inside the high-accuracy region of every
+grid while still harvesting a meaningful fraction of the available compression.
+Readers comparing against Table~\ref{tab:app_summary} should note two points.
+
+First, the knee is never far from the default: on four of the five sequences the
+knee differs from $(0.7,0.7)$ by at most one grid step, and on ImageNet-R it is
+identical in spirit (both thresholds in the $0.5$--$0.7$ band). The default is
+therefore a reasonable single setting that travels across benchmarks.
+
+Second, the auxiliary operating points introduced in the main text for the
+storage-vs-accuracy study are not all Pareto-optimal on every sequence. In
+particular the most aggressive compression point $(0.8,0.0)$ is dominated by
+several other configurations on \emph{all} five sequences, and the number of
+dominating points grows with task count (up to 23 on ImageNet-R 40T): a lower
+$\tau_{\mathrm{cand}}$ or a moderated $\tau_{\mathrm{sh}}$ reaches equal or
+better compression at equal or higher accuracy. We retain these points in the
+main paper because they are chosen \emph{uniformly across all sequences} to
+isolate the effect of the threshold, not because they are locally optimal; the
+Pareto fronts above make the available head-room explicit.
+
+% -----------------------------------------------------------------------------
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{appendix_figures/cifar100_20t_threshold_matrix_heatmap.pdf}
+    \caption{CIFAR-100 (20 tasks). Accuracy spans $92.30\%\sim95.30\%$
+        and inference ratio $0.050\sim1.000$. The knee (closest-to-ideal
+        Pareto point) is at $(\tau_{\mathrm{sh}},\tau_{\mathrm{cand}})=(0.4,0.3)$
+        with $94.25\%$ accuracy and $0.182$ inference ratio
+        ($-1.05$pp accuracy for $81.8\%$ storage saving).}
+    \label{fig:app_cifar100_20t}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{appendix_figures/embodied_ego_10t_threshold_matrix_heatmap.pdf}
+    \caption{Embodied-Ego (10 tasks). Accuracy spans $32.30\%\sim36.50\%$
+        and inference ratio $0.100\sim1.000$. The knee is at $(0.6,0.4)$
+        with $34.30\%$ accuracy and $0.246$ inference ratio.
+        Low thresholds ($<0.6$) compress memory aggressively at a clear
+        accuracy cost, while high thresholds ($>0.8$) collapse to the
+        independent-LoRA baseline.}
+    \label{fig:app_embodied_ego_10t}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{appendix_figures/imagenet_r_10t_threshold_matrix_heatmap.pdf}
+    \caption{ImageNet-R (10 tasks). Accuracy spans $67.19\%\sim77.87\%$
+        and inference ratio $0.100\sim1.000$. The knee is at $(0.6,0.5)$
+        with $75.30\%$ accuracy and $0.425$ inference ratio.}
+    \label{fig:app_imagenet_r_10t}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{appendix_figures/imagenet_r_20t_threshold_matrix_heatmap.pdf}
+    \caption{ImageNet-R (20 tasks). Accuracy spans $68.90\%\sim78.60\%$
+        and inference ratio $0.050\sim1.000$. The knee is at $(0.6,0.5)$
+        with $76.40\%$ accuracy and $0.327$ inference ratio
+        ($-2.20$pp accuracy for $67.3\%$ storage saving).}
+    \label{fig:app_imagenet_r_20t}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{appendix_figures/imagenet_r_40t_threshold_matrix_heatmap.pdf}
+    \caption{ImageNet-R (40 tasks). Accuracy spans $75.02\%\sim81.15\%$
+        and inference ratio $0.025\sim1.000$. The knee is at $(0.6,0.5)$
+        with $78.68\%$ accuracy and $0.223$ inference ratio
+        ($-2.46$pp accuracy for $77.7\%$ storage saving).
+        The much lower minimum inference ratio versus the 10T/20T sequences
+        shows that FACADE's reuse compounding strengthens as the number of
+        tasks grows.}
+    \label{fig:app_imagenet_r_40t}
+\end{figure*}

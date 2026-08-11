@@ -1,0 +1,67 @@
+% =============================================================================
+% Standalone supplementary material: full threshold-matrix sensitivity heatmaps.
+% Compiles independently to a separate PDF. Reuses the same fragment that is
+% \input into the main paper (facade_cn.tex) so the two never diverge.
+%   pdflatex supplement_threshold_matrix.tex
+% =============================================================================
+\documentclass[10pt, conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\begin{document}
+
+\title{FACADE --- Supplementary Material:\\Full Threshold-Matrix Sensitivity Heatmaps}
+\author{Supplementary material to the main paper}
+\maketitle
+
+This document collects the complete $11\times 11$ hyperparameter sensitivity
+matrices for every continual-learning sequence studied in the main paper.
+Please refer to the main text for notation, experimental setup, and the
+discussion of the default operating point
+$\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$.
+
+\section{Embodied-Ego Protocol Card}
+
+Table~\ref{tab:embodied_protocol_card} summarizes the two fixed-manifest
+egocentric perception protocols used in the main paper. Both protocols are
+constructed from IMPACT v1.1 ego-view videos~\cite{wen2026impact} and are intended to evaluate
+continual visual adaptation for an egocentric embodied perception front-end;
+their small per-class training budgets mimic low-shot embodied adaptation rather
+than large-scale supervised training. They are not proposed as new standard
+benchmarks or closed-loop control tasks.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\caption{Protocol card for the two Embodied-Ego continual adaptation protocols.}
+\label{tab:embodied_protocol_card}
+\begin{tabular}{p{0.30\columnwidth}p{0.30\columnwidth}p{0.30\columnwidth}}
+\toprule
+Item & Embodied-Ego 10T & Embodied-Ego-B 10T \\
+\midrule
+Source & IMPACT v1.1 ego-view videos & IMPACT v1.1 ego-view videos \\
+Classes & 50 action classes & 50 action classes, disjoint from Embodied-Ego 10T \\
+Task split & 10 tasks, 5 classes/task & 10 tasks, 5 classes/task \\
+Frames/class & 20 train / 20 test & 18 train / 18 test \\
+Budget setting & Low-shot continual adaptation & Low-shot continual adaptation \\
+Manifest & Fixed class order, frame list, and train/test split & Fixed class order, frame list, and train/test split \\
+Shared across methods & Same tasks and sample budget & Same tasks and sample budget \\
+Intended use & Egocentric perception-front-end adaptation & Disjoint-class replication under the same 10T structure \\
+Not intended as & Standard benchmark or closed-loop control evaluation & Standard benchmark or closed-loop control evaluation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{appendix_threshold_matrix}
+
+\begin{thebibliography}{1}
+\bibitem{wen2026impact}
+D.~Wen, Z.~Zhong, D.~Schneider, M.~Zaremski, L.~Kunzmann, Y.~Shi, R.~Liu, Y.~Chen, J.~Zheng, J.~Li, \emph{et al.}, ``IMPACT: A dataset for multi-granularity human procedural action understanding in industrial assembly,'' \emph{arXiv preprint arXiv:2604.10409}, 2026.
+\end{thebibliography}
+
+\end{document}

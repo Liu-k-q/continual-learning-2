@@ -1,0 +1,83 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local IDE and assistant state
+.idea/
+.vscode/
+.workbuddy/
+.tools/
+
+# Environments
+.venv/
+venv/
+env/
+ENV/
+
+# Data, checkpoints, and experiment outputs
+data/
+outputs/
+/checkpoints/
+/weights/
+/models/
+/runs/
+logs/
+wandb/
+mlruns/
+*.log
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+*.pkl
+*.pickle
+
+# Dataset and media archives
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+*.rar
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# Generated build and verification outputs
+$out/
+build_*/
+build_codex_*/
+.tex_verify_tmp/
+
+# LaTeX build artifacts
+paper/build*/
+paper/$out/
+paper/$dir/
+paper/render_pages/
+paper/*.aux
+paper/*.bbl
+paper/*.bcf
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.run.xml
+paper/*.synctex*
+paper/*.toc
+paper/*.xdv
+paper/*.pdf
+paper/*.png
+paper/page_probe.txt
+
+# Temporary local scripts
+run_*_tmp.ps1
