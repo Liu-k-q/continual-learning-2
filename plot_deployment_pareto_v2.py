@@ -46,11 +46,11 @@ SEEDS = (0, 1, 2)
 # One ViT-B/16 Q or V rank-one component holds 768 + 768 = 1536 FP16 params.
 PARAMS_PER_COMPONENT = 768 + 768
 BYTES_PER_PARAM = 2
-MIB = 1024.0 * 1024.0
+MB = 1000.0 * 1000.0
 
 
-def to_mib(n_components: float) -> float:
-    return n_components * PARAMS_PER_COMPONENT * BYTES_PER_PARAM / MIB
+def to_mb(n_components: float) -> float:
+    return n_components * PARAMS_PER_COMPONENT * BYTES_PER_PARAM / MB
 
 
 # ---------------------------------------------------------------- data loading
@@ -129,8 +129,8 @@ def collect() -> dict:
                 "acc_std": acc_std,
                 "comp_mean": float(comps_arr.mean()),
                 "comp_std": comp_std,
-                "mib_mean": to_mib(float(comps_arr.mean())),
-                "mib_std": to_mib(comp_std),
+                "mb_mean": to_mb(float(comps_arr.mean())),
+                "mb_std": to_mb(comp_std),
                 "ratio_mean": float(comps_arr.mean()) / budget,
             }
         table[seq_key] = record
@@ -196,8 +196,8 @@ def panel_footprint(ax, table: dict, prefix: str = "") -> None:
     top = 0.0
     for i, name in enumerate(order):
         offset = (i - (n - 1) / 2.0) * width
-        means = [table[k][name]["mib_mean"] for k in keys]
-        stds = [table[k][name]["mib_std"] for k in keys]
+        means = [table[k][name]["mb_mean"] for k in keys]
+        stds = [table[k][name]["mb_std"] for k in keys]
         style = STYLE[name]
         ax.bar(
             x + offset,
@@ -215,7 +215,7 @@ def panel_footprint(ax, table: dict, prefix: str = "") -> None:
 
     ax.set_xticks(x)
     ax.set_xticklabels([table[k]["short"] for k in keys])
-    ax.set_ylabel("FP16 adapter footprint (MiB)", labelpad=2)
+    ax.set_ylabel("FP16 adapter footprint (MB)", labelpad=2)
     ax.set_ylim(0, top * 1.32)
     ax.set_xlim(-0.55, len(keys) - 0.45)
     ax.grid(axis="y", linestyle=":", linewidth=0.5, color="#9A9A9A", alpha=0.7, zorder=0)
@@ -318,7 +318,7 @@ def main() -> None:
         print(f"written: {fpng}")
 
     print("=== favorable subset: footprint + accuracy ===")
-    header = f"{'sequence':<22}{'method':<14}{'MiB':>10}{'ratio':>8}{'AvgAcc%':>12}{'dAcc':>8}"
+    header = f"{'sequence':<22}{'method':<14}{'MB':>10}{'ratio':>8}{'AvgAcc%':>12}{'dAcc':>8}"
     print(header)
     print("-" * len(header))
     for seq_key, short, full, budget in SEQUENCES:
@@ -329,7 +329,7 @@ def main() -> None:
             d = e["acc_mean"] - base if name != "independent" else 0.0
             print(
                 f"{full:<22}{name:<14}"
-                f"{e['mib_mean']:>7.2f}+-{e['mib_std']:<5.2f}"
+                f"{e['mb_mean']:>7.2f}+-{e['mb_std']:<5.2f}"
                 f"{e['ratio_mean']:>8.3f}"
                 f"{e['acc_mean']:>8.2f}+-{e['acc_std']:<5.2f}"
                 f"{d:>+8.2f}"
