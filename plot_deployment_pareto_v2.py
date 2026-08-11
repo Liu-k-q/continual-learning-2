@@ -139,26 +139,25 @@ def collect() -> dict:
 
 # -------------------------------------------------------------------- plotting
 
-# Light / mid / dark luminance ramp so the three methods stay separable when
-# the proceedings are printed in grayscale. Hatching is the redundant channel.
+# Keep the user-approved v5 palette: blue / green / orange bars with hatching.
 STYLE = {
     "independent": {
         "label": "Independent LoRA",
-        "color": "#D2D5DA",
-        "edge": "#3F444B",
+        "color": "#4682B4",
+        "edge": "#2A4D6E",
         "hatch": "",
     },
     "facade": {
         "label": "FACADE",
-        "color": "#7BA3C8",
-        "edge": "#1F4A73",
-        "hatch": "///",
+        "color": "#5CB85C",
+        "edge": "#357A35",
+        "hatch": "//",
     },
     "facade_mem": {
         "label": "FACADE-Mem",
-        "color": "#24425C",
-        "edge": "#0E1C28",
-        "hatch": "xxx",
+        "color": "#ED7D31",
+        "edge": "#A05A1D",
+        "hatch": "xx",
     },
 }
 
@@ -180,6 +179,7 @@ def configure_rc() -> None:
             "xtick.major.size": 2.5,
             "ytick.major.size": 2.5,
             "hatch.linewidth": 0.5,
+            "hatch.color": "white",
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
         }
