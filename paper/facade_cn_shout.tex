@@ -75,7 +75,7 @@ Corresponding author: zxycs@zqu.edu.cn}}
 \maketitle
 
 \begin{abstract}
-长期端侧具身感知需要持续适配第一视角视觉模型，但为每个任务保存独立 LoRA adapter 会使推理期 footprint 线性增长。本文提出 \textbf{FACADE}（Functional Alignment-based Continual Adaptive DEcomposition），将 LoRA rank-one component 建模为可路由 functional atom，并用统一 probe buffer 上的 residual-response signature 发现跨任务可复用 atoms。在冻结 ViT-B/16 的五个 task-incremental 序列上，FACADE 接近 Independent LoRA 精度并降低推理 components；ImageNet-R 40T 的 component ratio 为 0.803，FACADE-Mem 进一步达到约 $0.28$--$0.31$ ratio。结果表明，rank-component 级功能对齐可利用第一视角任务流中的适配冗余，为端侧持续视觉适配提供可调的 memory--accuracy trade-off。
+长期端侧具身感知需要持续适配第一视角视觉模型，但为每个任务保存独立 LoRA adapter 会使推理期 footprint 线性增长。本文提出 \textbf{FACADE}（Functional Alignment-based Continual Adaptive DEcomposition），将 LoRA rank-one component 建模为可路由 functional atom，并用统一 probe buffer 上的 residual-response signature 发现跨任务可复用 atoms。在冻结 ViT-B/16 的五个 task-incremental 序列上，FACADE 接近 Independent LoRA 精度并降低推理 components；ImageNet-R 40T 的 component ratio 为 0.803，FACADE-Mem 进一步将 ratio 降至约 $0.28$--$0.31$。结果表明，rank-component 级功能对齐可利用第一视角任务流中的适配冗余，为端侧持续视觉适配提供可调的 memory--accuracy trade-off。
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -105,7 +105,7 @@ Corresponding author: zxycs@zqu.edu.cn}}
 
     \item \textbf{功能原子复用机制}。将 LoRA rank-one component 建模为可路由 functional atom，并用 probe residual-response signature 发现跨任务可复用 atoms。
 
-    \item \textbf{可调部署折中验证}。五个 task-incremental 序列表明，FACADE 接近 Independent LoRA 精度并降低推理 components；FACADE-Mem 进一步达到约 $0.28$--$0.31$ ratio。
+    \item \textbf{可调部署折中验证}。五个 task-incremental 序列表明，FACADE 接近 Independent LoRA 精度并降低推理 components；FACADE-Mem 进一步将 ratio 降至约 $0.28$--$0.31$。
 
 \end{enumerate}
 
@@ -185,11 +185,11 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
     =
     \cos\left(\phi_t(u;g),\phi_t(v;g)\right).
 \end{equation}
-若新 component $c_{t,g,i}$ 匹配到 $\mathcal{S}_g$ 中相似度不低于 $\tau_{\mathrm{sh}}$ 的 shared atom，FACADE 直接将该 shared atom 加入任务路由，当前 component 不再保存。否则，FACADE 查询 $\mathcal{C}_g$；若最佳 candidate 相似度不低于 $\tau_{\mathrm{cand}}$，则将其晋升为 shared atom，并让来源任务与当前任务路由到它。若两次匹配都失败，当前 component 同时进入 $\mathcal{P}_{t,g}$ 和 $\mathcal{C}_g$。这种 candidate-confirmed promotion 使 shared atoms 由跨任务重复响应确认得到，从而降低单任务偶然匹配导致的错误共享风险。
+若新 component $c_{t,g,i}$ 匹配到 $\mathcal{S}_g$ 中相似度不低于 $\tau_{\mathrm{sh}}$ 的 shared atom，FACADE 直接将该 shared atom 加入任务路由，当前 component 不再保存。否则，FACADE 查询 $\mathcal{C}_g$；若最佳 candidate 相似度不低于 $\tau_{\mathrm{cand}}$，则将其晋升为 shared atom，并让来源任务与当前任务路由到它。若两次匹配都失败，当前 component 同时进入 $\mathcal{P}_{t,g}$ 和 $\mathcal{C}_g$。这种 candidate-confirmed promotion 要求 shared atoms 经由跨任务重复响应确认，从而降低单任务偶然匹配导致的错误共享风险。
 
 \subsection{推理路由与存储核算}
 
-部署任务 $t$ 时，FACADE 在每个注入位置 $g$ 仅加载 $\mathcal{R}_{t,g}$ 中的 shared atoms 和 $\mathcal{P}_{t,g}$ 中仍保留的 private atoms，Candidate pool 不参与推理。因此，本文报告的推理阶段 component memory 为
+部署任务 $t$ 时，FACADE 在每个注入位置 $g$ 仅加载 $\mathcal{R}_{t,g}$ 中的 shared atoms 和 $\mathcal{P}_{t,g}$ 中仍保留的 private atoms；candidate pool 不参与推理。因此，本文报告的推理阶段 component memory 为
 \begin{equation}
     \sum_{g\in\mathcal{G}}|\mathcal{S}_g|
     +
@@ -312,7 +312,7 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
     \label{fig:deployment_footprint_cn}
 \end{figure}
 
-图~\ref{fig:deployment_footprint_cn} 给出更激进的端侧压缩工作点 FACADE-Mem（$\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$）。这里的 FP16 inference adapter memory 指部署推理时加载的 shared/private LoRA 权重。与默认保精度点不同，FACADE-Mem 用一定精度下降换取更小 memory：各序列的推理 components 压缩到 Independent LoRA 的约 $0.28$--$0.31$，两个具身协议的 FP16 inference adapter memory 从 2.81 MiB 降至约 0.86 和 0.84 MiB。
+图~\ref{fig:deployment_footprint_cn} 给出更强压缩的端侧工作点 FACADE-Mem（$\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$）。这里的 FP16 inference adapter memory 指部署推理时加载的 shared/private LoRA 权重。与默认保精度点不同，FACADE-Mem 以一定精度下降换取更小 memory：各序列的推理 components 压缩到 Independent LoRA 的约 $0.28$--$0.31$，两个具身协议的 FP16 inference adapter memory 从 2.81 MiB 降至约 0.86 和 0.84 MiB。
 
 长期任务流中，shared atoms 可被后续任务反复路由，因此新增任务的边际 adapter 开销可能随可复用视觉模式的积累而下降；这一趋势已体现在默认 FACADE 的 ImageNet-R 20T/40T ratio 从 0.900 降至 0.803。表~\ref{tab:deployment_projection_cn} 不外推这一递减趋势，而仅用固定 FACADE-Mem ratio $\rho=0.30$ 将实测工作点转换为 FP16 inference adapter memory；若更长任务流中复用继续累积，该估算对 memory saving 是保守的。
 
@@ -348,7 +348,7 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
 \subsection{消融与机制诊断}
 \label{sec:threshold_sensitivity}
 
-阈值控制 FACADE 的 reuse aggressiveness：较低阈值带来更低 memory ratio 但增加错误共享风险；较高 $\tau_{\mathrm{cand}}$ 则使方法退化到接近 all-private storage。默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ 是面向部署存储的折中点，FACADE-Mem 使用 $\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$ 对应更激进的端侧压缩取舍。
+阈值控制 FACADE 的 reuse aggressiveness：较低阈值带来更低 memory ratio 但增加错误共享风险；较高 $\tau_{\mathrm{cand}}$ 则使方法退化到接近 all-private storage。默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ 是面向部署存储的折中点，FACADE-Mem 使用 $\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$ 对应更强的端侧压缩设置。
 
 各序列中均观察到 candidate-to-shared promotion 与 shared alignment。ImageNet-R 40T 中 FACADE 发现 343 个 shared atoms，并产生 360 次 promotion 和 1466 次 alignment；Embodied-Ego 10T 中也产生约 39 个 shared atoms。这说明 shared atoms 由跨任务重复功能响应触发，而非预设静态容量或固定压缩比例。表~\ref{tab:ablation_cn} 进一步在目标具身协议上验证机制边界。
 
@@ -380,7 +380,7 @@ Full FACADE 在几乎保持 all-private 精度的同时将推理 component ratio
 
 \section{结论与展望}
 
-本文提出 FACADE，将 LoRA 共享决策从完整 adapter 下沉到 rank-component 级别，并用统一 probe buffer 上的 residual-response signature 发现可复用 functional atoms。FACADE 通过 shared/private/candidate 三池机制在训练期确认跨任务复用，在推理时仅加载任务路由到的 shared atoms 与必要 private atoms，从而直接优化 inference-time adapter footprint。在冻结 ViT-B/16 的五个 task-incremental 序列上，FACADE 接近 Independent LoRA 精度并降低推理 components；ImageNet-R 40T 的 component ratio 为 0.803，FACADE-Mem 进一步达到约 $0.28$--$0.31$。未来工作将扩展到导航、操作或控制闭环中的持续适配，并压缩训练期 candidate cache 以覆盖全生命周期总存储。
+本文提出 FACADE，将 LoRA 共享决策从完整 adapter 下沉到 rank-component 级别，并用统一 probe buffer 上的 residual-response signature 发现可复用 functional atoms。FACADE 通过 shared/private/candidate 三池机制在训练期确认跨任务复用，在推理时仅加载任务路由到的 shared atoms 与必要 private atoms，从而直接优化 inference-time adapter footprint。在冻结 ViT-B/16 的五个 task-incremental 序列上，FACADE 接近 Independent LoRA 精度并降低推理 components；ImageNet-R 40T 的 component ratio 为 0.803，FACADE-Mem 进一步将 ratio 降至约 $0.28$--$0.31$。未来工作将扩展到导航、操作或控制闭环中的持续适配，并压缩训练期 candidate cache 以覆盖全生命周期总存储。
 
 % \balance  % 需要 balance 包（未安装）；注释掉以保持可编译
 \begin{thebibliography}{99}
