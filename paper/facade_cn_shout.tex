@@ -120,13 +120,13 @@ Corresponding author: zxycs@zqu.edu.cn}}
 
 \subsection*{持续学习与具身感知的部署瓶颈}
 
-具身智能系统通常需要在第一视角视觉、交互动作和空间环境之间建立持续联系；Ego4D~\cite{grauman2022ego4d} 与 EPIC-KITCHENS~\cite{damen2022epic} 等第一视角数据集，以及 AI2-THOR~\cite{kolve2017ai2thor} 与 Habitat~\cite{savva2019habitat} 等具身环境，均表明长期感知前端是感知--行动系统的重要基础模块。持续学习通常关注模型如何从非平稳任务序列中获取新知识并缓解干扰~\cite{de2021continual,wang2024comprehensive}；而在预训练视觉 backbone 已广泛可用的具身感知场景中，更常见的部署需求是冻结 backbone，并在新场景、新物体和新动作上下文中进行轻量持续适配。
+具身智能系统通常需要在第一视角视觉、交互动作和空间环境之间建立持续联系；Ego4D~\cite{grauman2022ego4d} 等第一视角数据集与 Habitat~\cite{savva2019habitat} 等具身环境，均表明长期感知前端是感知--行动系统的重要基础模块。持续学习通常关注模型如何从非平稳任务序列中获取新知识并缓解干扰~\cite{wang2024comprehensive}；而在预训练视觉 backbone 已广泛可用的具身感知场景中，更常见的部署需求是冻结 backbone，并在新场景、新物体和新动作上下文中进行轻量持续适配。
 
 这一转变也改变了瓶颈所在。长期运行的机器人或可穿戴智能体受限于端侧存储和计算预算；若为每个任务独立保存 rank-4 LoRA adapter，任务数增加会直接带来推理期 adapter footprint 的线性增长。本文采用 task-incremental 具身感知适配设定，核心问题不再只是传统灾难性遗忘，而是\emph{如何在保持 task-specific 感知能力的同时，控制端侧推理时实际加载的 adapter components}。
 
 \subsection*{面向持续学习的参数高效适配}
 
-参数高效微调通过在冻结 backbone 上注入少量可训练参数实现任务适配，代表方法包括 adapter 模块~\cite{houlsby2019parameter}、prompt/prefix tuning~\cite{lester2021power,li2021prefix,jia2022visual} 和 LoRA~\cite{hu2022lora}。LoRA 将更新量写为 $\Delta W=sBA$ 并注入注意力层权重，因其低秩、即插即用和训练代价小而适合持续适配。将 PEFT 与持续学习结合的工作包括 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt}、InfLoRA~\cite{liang2024inflora} 和 AdapterFusion~\cite{pfeiffer2021adapterfusion} 等，它们分别在 prompt 选择、低秩子空间约束或 adapter 级融合上建模跨任务关系。
+参数高效微调通过在冻结 backbone 上注入少量可训练参数实现任务适配，代表方法包括 adapter 模块~\cite{houlsby2019parameter}、prompt tuning~\cite{lester2021power} 和 LoRA~\cite{hu2022lora}。LoRA 将更新量写为 $\Delta W=sBA$ 并注入注意力层权重，因其低秩、即插即用和训练代价小而适合持续适配。将 PEFT 与持续学习结合的工作包括 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt}、InfLoRA~\cite{liang2024inflora} 和 AdapterFusion~\cite{pfeiffer2021adapterfusion} 等，它们分别在 prompt 选择、低秩子空间约束或 adapter 级融合上建模跨任务关系。
 
 这些方法为持续适配提供了重要基础，但其共享粒度通常停留在 prompt、adapter 或子空间级别。对于第一视角具身感知，不同动作和场景往往共享更细粒度的视觉加工模式，例如手-物接触区域、局部边缘、运动方向和空间关系。若把完整 adapter 作为不可分割的共享单元，就难以区分同一 adapter 内部哪些更新可复用、哪些应保留为任务私有信息。因此，面向具身端侧部署的持续适配需要更细粒度、且可以直接核算部署 footprint 的 adapter 复用单元。
 
@@ -441,20 +441,11 @@ Random matching & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $75
 % \balance  % 需要 balance 包（未安装）；注释掉以保持可编译
 \begin{thebibliography}{99}
 
-\bibitem{de2021continual}
-M.~De Lange, R.~Aljundi, M.~Masana, S.~Parisot, X.~Jia, A.~Leonardis, G.~Slabaugh, and T.~Tuytelaars, ``A continual learning survey: Defying forgetting in classification tasks,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 44, no. 7, pp. 3366--3385, 2021.
-
 \bibitem{wang2024comprehensive}
 L.~Wang, X.~Zhang, H.~Su, and J.~Zhu, ``A comprehensive survey of continual learning: Theory, method and application,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 46, no. 8, pp. 5362--5383, 2024.
 
 \bibitem{grauman2022ego4d}
 K.~Grauman, A.~Westbury, E.~Byrne, Z.~Chavis, A.~Furnari, R.~Girdhar, J.~Hamburger, H.~Jiang, M.~Liu, X.~Liu, M.~Martin, T.~Nagarajan, I.~Radosavovic, S.~Ramalingam, S.~Ryan, J.~Shan, M.~Wray, M.~Xu, E.~Zhongcong, C.~Zhao, S.~Bansal, D.~Batra, V.~Cartillier, S.~Crandall, D.~Damen, G.~M.~Farinella, C.~Fuegen, B.~Ghanem, V.~K.~Ithapu, C.~Jawahar, H.~Joo, K.~Kitani, H.~Li, R.~Newcombe, A.~Oliva, H.~S.~Park, J.~M.~Rehg, Y.~Sato, J.~Shi, M.~Z.~Shou, A.~Torralba, L.~Torresani, M.~Yan, and J.~Malik, ``Ego4D: Around the world in 3,000 hours of egocentric video,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2022, pp. 18995--19012.
-
-\bibitem{damen2022epic}
-D.~Damen, H.~Doughty, G.~M.~Farinella, A.~Furnari, J.~Ma, E.~Kazakos, D.~Moltisanti, J.~Munro, T.~Perrett, W.~Price, and M.~Wray, ``Rescaling egocentric vision: Collection, pipeline and challenges for EPIC-KITCHENS-100,'' \emph{International Journal of Computer Vision}, vol. 130, no. 1, pp. 33--55, 2022.
-
-\bibitem{kolve2017ai2thor}
-E.~Kolve, R.~Mottaghi, D.~Gordon, Y.~Zhu, A.~Gupta, and A.~Farhadi, ``AI2-THOR: An interactive 3D environment for visual AI,'' \emph{arXiv preprint arXiv:1712.05474}, 2017.
 
 \bibitem{savva2019habitat}
 M.~Savva, A.~Kadian, O.~Maksymets, Y.~Zhao, E.~Wijmans, B.~Jain, J.~Straub, J.~Liu, V.~Koltun, J.~Malik, D.~Parikh, and D.~Batra, ``Habitat: A platform for embodied AI research,'' in \emph{Proc. IEEE/CVF International Conference on Computer Vision (ICCV)}, 2019, pp. 9339--9347.
@@ -470,12 +461,6 @@ J.~Pfeiffer, A.~Ruckl\'{e}, C.~Poth, A.~Kamath, I.~Vuli\'{c}, S.~Ruder, K.~Cho, 
 
 \bibitem{lester2021power}
 B.~Lester, R.~Al-Rfou, and N.~Constant, ``The power of scale for parameter-efficient prompt tuning,'' in \emph{Proc. Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2021, pp. 3045--3059.
-
-\bibitem{li2021prefix}
-X.~L. Li and P.~Liang, ``Prefix-tuning: Optimizing continuous prompts for generation,'' in \emph{Proc. Annual Meeting of the Association for Computational Linguistics and International Joint Conference on Natural Language Processing (ACL-IJCNLP)}, 2021, pp. 4582--4597.
-
-\bibitem{jia2022visual}
-M.~Jia, L.~Tang, B.-C. Chen, C.~Cardie, S.~Belongie, B.~Hariharan, and S.-N. Lim, ``Visual prompt tuning,'' in \emph{Proc. European Conference on Computer Vision (ECCV)}, 2022, pp. 709--727.
 
 \bibitem{hu2022lora}
 E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang, and W.~Chen, ``LoRA: Low-rank adaptation of large language models,'' in \emph{Proc. International Conference on Learning Representations (ICLR)}, 2022.
