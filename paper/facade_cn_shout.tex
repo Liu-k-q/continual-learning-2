@@ -1,0 +1,515 @@
+% =======================================================
+% FACADE：IEEE Embodied AI 2026 投稿骨架中文版 (IEEEtran)
+% =======================================================
+\documentclass[10pt, conference]{IEEEtran}
+\usepackage[UTF8]{ctex}
+
+% 数学与字体
+\usepackage{amsmath, amssymb, amsfonts, bm}
+
+% 表格
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{siunitx}
+\sisetup{
+    detect-weight = true,
+    detect-family = true,
+    table-number-alignment = center,
+    round-mode = places,
+    round-precision = 2
+}
+
+% 图形
+\usepackage{graphicx}
+\graphicspath{{./}{paper/}{outputs/embodied_ego_p0_analysis/}{outputs/threshold_sweep_fast_e3/combined_figures/}{outputs/figures/}{outputs/threshold_sweep_fast/combined_figures/}{outputs/fig2_proposals/}{../outputs/embodied_ego_p0_analysis/}{../outputs/threshold_sweep_fast_e3/combined_figures/}{../outputs/figures/}{../outputs/threshold_sweep_fast/combined_figures/}{../outputs/fig2_proposals/}}
+\usepackage{xcolor}
+\usepackage{placeins}
+
+% ---------- 浮动体排版优化（消除 "Text page contains only floats"）----------
+\renewcommand{\topfraction}{0.85}            % 单栏顶部浮动体最大占比
+\renewcommand{\bottomfraction}{0.70}         % 单栏底部浮动体最大占比
+\renewcommand{\textfraction}{0.05}           % 页面正文最小占比（允许图文同页）
+\renewcommand{\floatpagefraction}{0.85}      % 浮动体独占页门槛（避免稀疏浮动页）
+\renewcommand{\dbltopfraction}{0.90}         % 双栏顶部浮动体最大占比
+\renewcommand{\dblfloatpagefraction}{0.85}   % 双栏浮动体独占页门槛
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{6}
+\setcounter{dbltopnumber}{2}
+
+% 超链接
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks = true,
+    linkcolor  = blue,
+    citecolor  = blue,
+    urlcolor   = blue,
+    pdfborder  = {0 0 0}
+}
+
+% 算法
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\floatname{algorithm}{算法}
+\renewcommand{\algorithmicrequire}{\textbf{输入：}}
+\renewcommand{\algorithmicensure}{\textbf{输出：}}
+
+% 列表
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=*, itemsep=0.2em}
+
+% 表下注释
+\newcommand{\tabnote}[1]{\vspace{0.25em}\par\footnotesize\emph{注：}#1}
+
+% 关键词
+\def\IEEEkeywordsname{关键词}
+
+% ---------- 文档信息 ----------
+\title{\textbf{FACADE：面向长期具身端侧感知部署的 LoRA 功能原子复用}}
+\author{\IEEEauthorblockN{Xiangyuan Zhu\IEEEauthorrefmark{1},
+Kangquan Liu\IEEEauthorrefmark{1},
+Zhuoqian Xie\IEEEauthorrefmark{1},
+Shiru Li\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}School of Computer Science and Software, Zhaoqing University, Zhaoqing, Guangdong, China 516061\\
+Corresponding author: zxycs@zqu.edu.cn}}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+长期端侧具身感知需要持续适配第一视角视觉模型，但为每个任务保存独立 LoRA adapter 会使推理期 footprint 随任务数线性增长。本文提出 \textbf{FACADE}（Functional Alignment-based Continual Adaptive DEcomposition），一种 LoRA 功能原子复用框架。FACADE 将 LoRA rank-one component 视为可路由 functional atom，并在统一 probe buffer 上用 residual-response signature 判断跨任务功能相似性；结合 shared/private/candidate 三池机制与 candidate-confirmed promotion，FACADE 在训练期发现可复用 atoms，在推理期仅加载任务路由到的 shared atoms 与必要 private atoms。在冻结 ViT-B/16 的六个 task-incremental 序列上，FACADE 在接近 Independent LoRA 精度的同时降低推理 components，ImageNet-R 40T 的 component ratio 为 0.803；FACADE-Mem 进一步将六个序列压缩到 $0.280$--$0.307$，并将两个 Embodied-Ego 协议的 FP16 inference adapter memory 从 2.81 MiB 降至约 0.86/0.84 MiB。结果表明，rank-component 级功能对齐能够利用第一视角任务流中的适配冗余，为端侧持续视觉适配提供可调的 memory--accuracy trade-off。
+\end{abstract}
+
+\begin{IEEEkeywords}
+具身智能，第一视角具身感知，持续适配，参数高效微调，LoRA，功能对齐，推理存储，rank component
+\end{IEEEkeywords}
+
+\section{引言}
+\label{sec:introduction}
+
+长期运行的具身智能体必须在非平稳环境中持续更新第一视角视觉感知能力。机器人、可穿戴设备和移动终端会不断遇到新的场景、物体、动作组合和拍摄视角；这些变化首先冲击感知前端，而不一定立即表现为完整控制策略的变化。由于这类系统通常部署在端侧，持续适配不仅要保持感知精度，还要控制随任务积累而增长的附加存储。
+
+参数高效微调为上述需求提供了现实路径：冻结预训练 backbone，仅训练轻量 adapter 模块即可适应新任务~\cite{houlsby2019parameter,hu2022lora}。然而，在 task-incremental 具身感知部署中，为每个新任务保存独立 LoRA adapter 会使推理期 adapter footprint 随任务数线性增长。以 ViT-B/16 在 12 层 Q/V projection 注入 rank-4 LoRA 为例，每个任务新增 96 个 rank components；当智能体长期经历数十或上百个任务时，累积 adapters 会成为端侧部署瓶颈。因此，本文关注的问题是：\emph{如何在保持接近 per-task adapter 感知能力的同时，减少长期具身感知系统在推理阶段实际需要加载的 adapter components？}
+
+现有持续学习和 PEFT 方法包括 shared-private adapter 分解、低秩子空间约束（如 InfLoRA~\cite{liang2024inflora}）以及 prompt-based 复用策略（如 L2P~\cite{wang2022learning}），但它们通常将 prompt、adapter 或子空间作为任务级整体进行共享决策。第一视角具身感知任务却常包含更细粒度的视觉适配冗余，例如手-物交互区域、局部边缘、运动方向和空间关系。若把完整 adapter 作为不可分割的共享单元，就难以判断同一 adapter 内部哪些更新可跨任务复用、哪些应保留为任务私有特征。
+
+本文提出 \textbf{FACADE}（Functional Alignment-based Continual Adaptive DEcomposition），一种面向长期端侧感知部署的 LoRA 功能原子复用框架。FACADE 将 LoRA adapter 分解为 rank-one functional atoms，并在统一 FIFO probe buffer 上比较其 residual-response signatures，使跨任务复用由 component 对感知特征的实际功能效应决定，而非依赖裸参数相似性。基于这些 signatures，FACADE 通过 shared、candidate 和 private 三池机制区分已确认可复用、待确认和任务私有 atoms；candidate-confirmed promotion 要求候选 atom 在后续任务中再次出现相似功能响应后才晋升为 shared atom。部署推理时，FACADE 仅加载任务路由选中的 shared atoms 与必要 private atoms，使主指标直接对应端侧 inference-time adapter footprint。本文聚焦具身系统中首先承受环境变化的视觉适配层，而不直接优化导航、操作或闭环控制策略。
+
+我们在冻结 ViT-B/16 的 task-incremental continual adaptation 协议下评估 FACADE，覆盖四个标准视觉序列和两个基于 IMPACT v1.1 ego-view videos 构造的第一视角具身感知序列。实验集中检验长期第一视角任务流中是否存在可被端侧复用的 visual adaptation atoms。
+
+\subsection*{本文贡献}
+
+本文主要贡献如下：
+
+\begin{enumerate}[label=(\arabic*), leftmargin=*, itemsep=0.25em]
+
+    \item \textbf{部署导向设定}。将长期第一视角具身感知中的 PEFT 适配表述为 inference-time adapter footprint 管理问题。
+
+    \item \textbf{功能原子复用机制}。将 LoRA rank-one component 建模为可路由 functional atom，并用 probe residual-response signature 发现跨任务可复用 atoms。
+
+    \item \textbf{可调部署折中验证}。六个 task-incremental 序列表明，FACADE 接近 Independent LoRA 精度并降低推理 components；FACADE-Mem 进一步达到 $0.280$--$0.307$ ratio。
+
+\end{enumerate}
+
+\section{背景与相关工作}
+\label{sec:related_work}
+
+\subsection*{持续学习与具身感知的部署瓶颈}
+
+具身智能系统通常需要在第一视角视觉、交互动作和空间环境之间建立持续联系；Ego4D~\cite{grauman2022ego4d} 与 EPIC-KITCHENS~\cite{damen2022epic} 等第一视角数据集，以及 AI2-THOR~\cite{kolve2017ai2thor} 与 Habitat~\cite{savva2019habitat} 等具身环境，均表明长期感知前端是感知--行动系统的重要基础模块。持续学习通常关注模型如何从非平稳任务序列中获取新知识并缓解干扰~\cite{de2021continual,wang2024comprehensive}；而在预训练视觉 backbone 已广泛可用的具身感知场景中，更常见的部署需求是冻结 backbone，并在新场景、新物体和新动作上下文中进行轻量持续适配。
+
+这一转变也改变了瓶颈所在。长期运行的机器人或可穿戴智能体受限于端侧存储和计算预算；若为每个任务独立保存 rank-4 LoRA adapter，任务数增加会直接带来推理期 adapter footprint 的线性增长。本文采用 task-incremental 具身感知适配设定，核心问题不再只是传统灾难性遗忘，而是\emph{如何在保持 task-specific 感知能力的同时，控制端侧推理时实际加载的 adapter components}。
+
+\subsection*{面向持续学习的参数高效适配}
+
+参数高效微调通过在冻结 backbone 上注入少量可训练参数实现任务适配，代表方法包括 adapter 模块~\cite{houlsby2019parameter}、prompt/prefix tuning~\cite{lester2021power,li2021prefix,jia2022visual} 和 LoRA~\cite{hu2022lora}。LoRA 将更新量写为 $\Delta W=sBA$ 并注入注意力层权重，因其低秩、即插即用和训练代价小而适合持续适配。将 PEFT 与持续学习结合的工作包括 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt}、InfLoRA~\cite{liang2024inflora} 和 AdapterFusion~\cite{pfeiffer2021adapterfusion} 等，它们分别在 prompt 选择、低秩子空间约束或 adapter 级融合上建模跨任务关系。
+
+这些方法为持续适配提供了重要基础，但其共享粒度通常停留在 prompt、adapter 或子空间级别。对于第一视角具身感知，不同动作和场景往往共享更细粒度的视觉加工模式，例如手-物接触区域、局部边缘、运动方向和空间关系。若把完整 adapter 作为不可分割的共享单元，就难以区分同一 adapter 内部哪些更新可复用、哪些应保留为任务私有信息。因此，面向具身端侧部署的持续适配需要更细粒度、且可以直接核算部署 footprint 的 adapter 复用单元。
+
+\subsection*{细粒度跨任务知识复用}
+
+近期可核验的预印本也开始探索低秩更新中的细粒度复用结构：MoRAM~\cite{moram2025} 将 rank-1 adapters 视为可增量扩展的 memory experts，LiteLoRA~\cite{litelora2026} 则从连续微调中的 adapter 冗余出发学习复用低秩表示。它们提示 rank-component 或低秩子结构是有潜力的复用粒度，但目标协议、路由时机和部署核算口径均不同于本文；FACADE 关注冻结 ViT-B/16 第一视角任务流中的 inference-time LoRA component footprint，并以统一 probe activations 上的功能响应而非裸参数相似性定义复用。
+
+FACADE 的差异在于，它不直接比较裸 LoRA 参数，也不要求不同任务的 LoRA basis 全局对齐。我们将每个 rank-one component 视为可执行的 functional atom，并在统一 probe activations 上比较其 residual-response signature。这样，跨任务复用由 component 对前向激活的实际功能影响决定，而不是由可能受旋转、置换和尺度不确定性影响的参数相似性决定。进一步地，FACADE 通过 shared/private/candidate 三池机制和 candidate-confirmed promotion 区分“已确认可复用”“待确认”和“任务私有”三种状态，使 rank-component 复用能够对应到长期具身端侧感知中的实际 inference-time memory 管理。
+
+\begin{figure*}[tp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{facade_flow.png}%
+    \caption{FACADE 流程：训练 temporary LoRA，分解 rank-one functional atoms，并通过 probe-response matching 构建 shared/private 路由。}
+    \label{fig:facade_flow}
+\end{figure*}
+
+
+
+\section{方法：FACADE}
+\label{sec:method}
+
+\subsection{问题设定与 Functional Atoms}
+
+图~\ref{fig:facade_flow} 给出了 FACADE（Functional Alignment-based Continual Adaptive DEcomposition）的整体流程。对于每个新任务，FACADE 先训练 temporary LoRA，再将其分解为 rank-one functional atoms，并在统一 probe buffer 上计算 residual-response signatures。新 atoms 随后被匹配到 shared atoms、进入 candidate pool 等待确认，或保留为 task-private atoms；推理时只加载任务路由选中的 shared/private atoms。
+
+FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate pool $\mathcal{C}_g$、任务私有池 $\mathcal{P}_{t,g}$ 和任务路由 $\mathcal{R}_{t,g}\subseteq\mathcal{S}_g$。shared pool 保存已确认可复用 atoms，candidate pool 暂存待确认 atoms，private pool 保存任务特有 atoms。
+
+令 $\mathcal{G}$ 表示所有 LoRA 注入位置；本文中 $g\in\mathcal{G}$ 对应某个 Transformer block 的 attention Q 或 V projection。对于任务 $t$ 和位置 $g$，temporary LoRA 可写为
+\begin{equation}
+\begin{aligned}
+    \Delta W_{t,g}
+    &=sB_{t,g}A_{t,g}
+    =\sum_{i=1}^{r} c_{t,g,i}, \\
+    c_{t,g,i}
+    &=s b_{t,g,i}a_{t,g,i}^{\top},
+    \quad s=\frac{\alpha}{r}.
+\end{aligned}
+\end{equation}
+其中 $b_{t,g,i}$ 是 $B_{t,g}$ 的第 $i$ 列，$a_{t,g,i}^{\top}$ 是 $A_{t,g}$ 的第 $i$ 行。每个 $c_{t,g,i}$ 是固定注入位置内可独立执行的 rank-one residual operator，可被单独保存、复用或路由；本文将其作为操作性的 functional atom，并仅在相同注入位置和统一 probe activations 上比较其功能相似性。
+
+\subsection{基于 Probe 的功能响应签名}
+
+对于新任务 $\mathcal{T}_t$，FACADE 训练 temporary LoRA 和任务头，冻结 backbone；训练结束后提取各注入位置的 components。为使 signatures 可比较，FACADE 维护小规模 FIFO probe buffer，仅包含已观察训练输入且不用于梯度更新、旧任务回放或最终推理。在任务 $t$ 的分解阶段，模型收集位置 $g$ 的 probe activations $X_{t,g}$，并用同一组 $X_{t,g}$ 计算新 atoms、shared atoms 和 candidate atoms 的当前 signatures。
+
+对任意位置 $g$ 的 atom $u=(g,a_u,b_u,s)$，其在当前 probe activations 上的响应为
+\begin{equation}
+    R_t(u;g)
+    =
+    u(X_{t,g})
+    =
+    s(X_{t,g}a_u)b_u^\top
+    \in\mathbb{R}^{N_{t,g}\times d_g^{\mathrm{out}}},
+\end{equation}
+其中 token 维度与 batch 维度展平成 $N_{t,g}$ 个响应样本。令 $\mu_t(u;g)$ 和 $\sigma_t(u;g)$ 分别表示 $R_t(u;g)$ 在样本维度上的逐输出均值和总体标准差，functional signature 为
+\begin{equation}
+    \phi_t(u;g)
+    =
+    \frac{[\mu_t(u;g),\sigma_t(u;g)]}
+    {\max\left(\|[\mu_t(u;g),\sigma_t(u;g)]\|_2,\epsilon\right)},
+\end{equation}
+其中 $\epsilon$ 防止零范数。该 signature 比较 atom 在统一输入参照下的功能响应，而非裸参数向量；后续消融检验这一选择的必要性。
+
+\subsection{自适应 Shared--Private 分解}
+
+给定新任务提取出的 components，FACADE 依次进行 shared pool 匹配、candidate pool 匹配与 private storage。FACADE 只在相同注入位置内匹配 atoms；位置 $g$ 上两个 atoms 的当前功能相似度定义为
+\begin{equation}
+    \kappa_t(u,v;g)
+    =
+    \cos\left(\phi_t(u;g),\phi_t(v;g)\right).
+\end{equation}
+若新 component $c_{t,g,i}$ 匹配到 $\mathcal{S}_g$ 中相似度不低于 $\tau_{\mathrm{sh}}$ 的 shared atom，FACADE 直接将该 shared atom 加入任务路由，当前 component 不再保存。否则，FACADE 查询 $\mathcal{C}_g$；若最佳 candidate 相似度不低于 $\tau_{\mathrm{cand}}$，则将其晋升为 shared atom，并让来源任务与当前任务路由到它。若两次匹配都失败，当前 component 同时进入 $\mathcal{P}_{t,g}$ 和 $\mathcal{C}_g$。这种 candidate-confirmed promotion 使 shared atoms 由跨任务重复响应确认得到，从而降低单任务偶然匹配导致的错误共享风险。
+
+\subsection{推理路由与存储核算}
+
+部署任务 $t$ 时，FACADE 在每个注入位置 $g$ 加载 $\mathcal{R}_{t,g}$ 中的 shared atoms 和 $\mathcal{P}_{t,g}$ 中仍保留的 private atoms：
+\begin{equation}
+    \Delta W_{t,g}^{\mathrm{FACADE}}
+    =
+    \sum_{a\in\mathcal{R}_{t,g}}a
+    +
+    \sum_{c\in\mathcal{P}_{t,g}}c.
+\end{equation}
+Candidate pool 不参与该推理更新。因此，本文报告的推理阶段 component memory 为
+\begin{equation}
+    \sum_{g\in\mathcal{G}}|\mathcal{S}_g|
+    +
+    \sum_{t=1}^{T}\sum_{g\in\mathcal{G}}|\mathcal{P}_{t,g}|.
+\end{equation}
+
+\begin{algorithm}[htbp]
+\caption{FACADE 训练期分解与路由构建}
+\label{alg:facade_main_cn}
+\footnotesize
+\begin{algorithmic}[1]
+\REQUIRE 任务流 $\{\mathcal{T}_t\}_{t=1}^{T}$，注入位置 $\mathcal{G}$，阈值 $\tau_{\mathrm{sh}},\tau_{\mathrm{cand}}$，probe buffer $\mathcal{B}$
+\ENSURE shared pools $\{\mathcal{S}_g\}$，private pools $\{\mathcal{P}_{t,g}\}$，task routes $\{\mathcal{R}_{t,g}\}$
+\STATE 初始化 $\mathcal{S}_g,\mathcal{C}_g,\mathcal{P}_{t,g},\mathcal{R}_{t,g}\leftarrow\emptyset$
+\FOR{$t=1,\ldots,T$}
+    \STATE 训练 temporary LoRA，更新 $\mathcal{B}$，收集 $\{X_{t,g}\}_{g\in\mathcal{G}}$
+    \STATE 将各 $\Delta W_{t,g}$ 分解为 rank-one atoms，并计算当前 signatures
+    \STATE 若 atom 匹配 $\mathcal{S}_g$，路由到对应 shared atom
+    \STATE 否则若匹配 $\mathcal{C}_g$，将 candidate 晋升为 shared 并更新相关任务路由
+    \STATE 否则将 atom 写入 $\mathcal{P}_{t,g}$ 与 $\mathcal{C}_g$
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\section{实验}
+\label{sec:experiments}
+
+\subsection{实验设置：具身长期感知适配协议}
+\label{sec:embodied_protocol}
+
+实验围绕四个问题展开：FACADE 是否能在接近 Independent LoRA 感知性能的同时减少推理期 components；这种复用是否出现在 fixed-manifest low-shot Embodied-Ego 协议中；保精度与强压缩两个工作点如何体现 memory--accuracy trade-off；以及收益是否确实来自功能响应对齐而非任意共享或裸参数匹配。表~\ref{tab:main_results_cn_full} 首先给出默认保精度工作点，后续图表进一步分析具身复用结构、激进部署压缩和机制边界。
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\setlength{\aboverulesep}{3pt}
+\setlength{\belowrulesep}{3pt}
+\renewcommand{\arraystretch}{0.95}
+\caption{标准视觉与第一视角具身任务增量设置下的主结果（均值$\pm$标准差，3 seeds，单位 \%）。}
+\label{tab:main_results_cn_full}
+\resizebox{\textwidth}{!}{%
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccc@{}}
+\toprule
+数据集 & 方法 & {Avg Acc} & {Components} & {Ratio} \\
+\midrule
+\multirow{5}{*}{CIFAR-100 20T}
+& Linear Probe & $92.97\pm0.55$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $94.60\pm0.79$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $90.62\pm0.98$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& InfLoRA & $94.30\pm1.00$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $94.68\pm1.01$ & $1753\pm18$ & $0.913\pm0.009$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 10T}
+& Linear Probe & $64.62\pm0.14$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $76.98\pm0.72$ & $960\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $72.12\pm1.26$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& InfLoRA & $77.17\pm0.50$ & $960\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $76.82\pm0.93$ & $912\pm1$ & $0.950\pm0.001$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 20T}
+& Linear Probe & $69.32\pm0.22$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $78.80\pm0.37$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $74.56\pm0.75$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& InfLoRA & $79.75\pm0.84$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $78.58\pm0.60$ & $1729\pm3$ & $0.900\pm0.002$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 40T}
+& Linear Probe & $75.09\pm0.66$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $81.44\pm0.84$ & $3840\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $78.19\pm0.98$ & $3936\pm0$ & $1.025\pm0.000$ \\
+& InfLoRA & $82.73\pm1.15$ & $3840\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $81.02\pm0.28$ & $3085\pm47$ & $0.803\pm0.012$ \\
+\midrule
+\multirow{5}{*}{Embodied-Ego 10T}
+& Linear Probe & $33.80\pm1.08$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $35.90\pm1.25$ & $960\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $34.73\pm1.82$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& InfLoRA & $34.90\pm1.57$ & $960\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ \\
+\midrule
+\multirow{5}{*}{Embodied-Ego-B 10T}
+& Linear Probe & $40.59\pm1.79$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $44.56\pm1.76$ & $960\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $39.37\pm4.02$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& InfLoRA & $44.19\pm1.96$ & $960\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $44.07\pm3.37$ & $877\pm8$ & $0.913\pm0.008$ \\
+\bottomrule
+\end{tabular*}
+}
+\tabnote{Embodied-Ego 与 Embodied-Ego-B 由 IMPACT v1.1 ego-view videos 构造，且动作类别无重叠。Components 为推理阶段 shared+private rank components；Ratio 相对 rank-4 Independent LoRA 计算。}
+\end{table*}
+
+我们在 task-incremental continual adaptation 设置下评估 FACADE：任务按序到达，评估时使用对应任务的分类头与 task-specific adapter memory，使比较聚焦于感知性能与推理期 adapter footprint 的折中。标准视觉序列包括 Split CIFAR-100~\cite{krizhevsky2009learning} 20T（每任务 5 类）和 Split ImageNet-R~\cite{hendrycks2021many} 10T/20T/40T（每任务 20/10/5 类）；ImageNet-R 三种设置使用同一类别集合的不同任务粒度划分，以检验任务流长度对 adapter 复用的影响。为检验第一视角具身感知前端中的复用现象，我们进一步从 IMPACT v1.1 ego-view videos~\cite{wen2026impact} 构造两个固定-manifest low-shot 协议：\textbf{Embodied-Ego 10T} 使用 50 个 action classes、每任务 5 类、每类 20/20 张训练/测试帧；\textbf{Embodied-Ego-B 10T} 使用无重叠 classes 51--100，每类 18/18 张训练/测试帧。二者将动作类别拆分为两组无重叠 50 类协议，以在相同 10T/5 类每任务结构下提供独立类别组复核。少量训练帧用于模拟端侧具身场景中的有限标注预算；所有方法共享相同任务划分、采样清单和样本预算，其 protocol card 见补充材料。它们用于评估 egocentric embodied perception front-end 的持续视觉适配，而非新的公认 benchmark 或闭环控制评测。
+
+\subsubsection*{指标、实现细节与比较方法}
+\label{sec:metrics_and_baselines}
+
+令 $A_{t,k}$ 表示模型学习完任务 $t$ 后在任务 $k$ 上的准确率，其中 $k\leq t$。主指标为最终平均准确率和推理阶段 \textbf{Components}。最终平均准确率定义为：
+\begin{equation}
+    \mathrm{AvgAcc} = \frac{1}{T}\sum_{k=1}^{T} A_{T,k}.
+\end{equation}
+Components 统计测试时实际保存并加载的 LoRA rank-one components。Independent LoRA 在 $L$ 个 blocks 的 Q/V projection 注入 rank-$r$ LoRA 时，$T$ 个任务需要 $T\times L\times 2r$ 个 components；FACADE 只统计推理阶段的 shared+private atoms，训练期 candidate pool 单独报告。遗忘度作为辅助诊断定义为：
+\begin{equation}
+    \mathrm{Forgetting}
+    =
+    \frac{1}{T-1}\sum_{k=1}^{T-1}
+    \left(
+    \max_{t\in\{k,\ldots,T\}} A_{t,k} - A_{T,k}
+    \right).
+\end{equation}
+
+在 task-incremental 评估中，各方法使用任务对应 head 和 task-specific memory，因此 Forgetting 仅用于检查路由是否破坏旧任务性能，核心目标仍是改善 accuracy 与 inference-time adapter memory 的折中。
+
+Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009imagenet} 并全程冻结；LoRA 注入每个 Transformer block 的 attention Q/V projection，默认 rank $r=4$、$\alpha=8$。所有任务训练 3 epochs，AdamW~\cite{loshchilov2019decoupled} 学习率 $10^{-3}$，weight decay 0.01，batch size 8。FACADE 默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$，probe buffer 容量 200，每任务采样 20 个样本更新 buffer。主结果报告 seeds 0/1/2 的均值与标准差。
+
+比较方法包括 Linear Probe、Independent LoRA~\cite{hu2022lora}、DualLoRA、InfLoRA~\cite{liang2024inflora} 和 FACADE。Independent LoRA 是 per-task adapter 表达能力与线性存储增长的主要参照；DualLoRA 是本文实现的粗粒度 shared/private adapter baseline，在 adapter 级别而非 rank-component 级别分配共享与私有容量；InfLoRA 主要面向低秩子空间干扰抑制，而 FACADE 面向推理期 component 复用。L2P~\cite{wang2022learning} 与 DualPrompt~\cite{wang2022dualprompt} 属于 prompt-based continual learning 方法，其核心接口是 prompt selection 与 prompt pool 管理，而非 task-routed LoRA adapter/component storage；因此它们不共享本文的 inference-time LoRA component footprint 口径，未纳入主表的 apples-to-apples 部署比较。MoRAM~\cite{moram2025} 和 LiteLoRA~\cite{litelora2026} 是近期可核验的低秩细粒度复用相关工作，但二者分别侧重 rank-1 memory/expert routing 和 adapter-level redundancy/reuse，目标协议、路由/压缩时机和 memory 口径均不同于本文的冻结 ViT-B/16、第一视角 task-incremental inference-footprint 设置。为避免将不同协议下的实现结果误作 apples-to-apples 比较，本文将这些方法用于相关工作中的概念定位，而主表只比较可在同一 task-specific PEFT 部署协议下复现和统计的 baselines。
+
+\subsection{主结果：感知精度与推理期组件数}
+\label{sec:main_results}
+
+表~\ref{tab:main_results_cn_full} 给出默认 FACADE 的 accuracy-preserving 工作点。FACADE 的目标不是单点精度全面领先，而是在接近 Independent LoRA 的同时降低推理期 components：六个序列的 component ratio 分别为 $0.913$、$0.950$、$0.900$、$0.803$、$0.922$ 和 $0.913$。长序列 ImageNet-R 40T 最能体现默认复用收益，FACADE 以约 80\% components 保持 81.02\% Avg Acc。InfLoRA 在部分 ImageNet-R 设置中精度更高，但不减少推理 components；二者分别对应干扰抑制与部署压缩两个正交目标。
+
+在两个目标具身协议上，FACADE 均保持接近 Independent LoRA 的精度，并将 960 个 components 降至约 885 和 877。由于 Embodied-Ego 与 Embodied-Ego-B 使用无重叠动作类别，该结果说明第一视角 perception backbone 中存在可被 component-level routing 利用的跨任务适配冗余。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\linewidth]{fig2_heatmap.png}
+    \caption{Embodied-Ego 10T 上任务对之间的 shared-atom 复用结构。}
+    \label{fig:embodied_pair_matrix_cn}
+\end{figure}
+
+\subsection{具身复用与部署 Memory--Accuracy 分析}
+\label{sec:embodied_reuse_analysis}
+
+图~\ref{fig:embodied_pair_matrix_cn} 检查 FACADE 是否真的在具身任务间发现共享结构，而不是仅报告更少参数。Embodied-Ego 10T 上平均产生约 39 个 shared atoms、41 次 promotion 和 75 次 alignment；非相邻任务间也出现共享连线，说明复用来自 FACADE 的 functional alignment records，而非人工语义标注或任务顺序假设。这一结果支持本文的核心假设：长期第一视角任务流中存在可复用的视觉适配功能。
+
+\subsubsection*{部署 Memory--Accuracy 分析}
+\label{sec:memory_analysis}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{0.49\columnwidth}
+        \centering
+        \includegraphics[width=\linewidth]{deployment_footprint.pdf}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.49\columnwidth}
+        \centering
+        \includegraphics[width=\linewidth]{deployment_accuracy.pdf}
+    \end{minipage}
+    \caption{FACADE-Mem 的 FP16 inference adapter memory 与平均精度（均值$\pm$标准差，3 seeds）。}
+    \label{fig:deployment_footprint_cn}
+\end{figure}
+
+图~\ref{fig:deployment_footprint_cn} 给出更激进的端侧压缩工作点 FACADE-Mem（$\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$）。这里的 FP16 inference adapter memory 指部署推理时加载的 shared/private LoRA 权重。与默认保精度点不同，FACADE-Mem 用一定精度下降换取更小 memory：六个序列的推理 components 压缩到 Independent LoRA 的 $0.280$--$0.307$，两个具身协议的 FP16 inference adapter memory 从 2.81 MiB 降至约 0.86 和 0.84 MiB。
+
+长期任务流中，shared atoms 可被后续任务反复路由，因此新增任务的边际 adapter 开销可能随可复用视觉模式的积累而下降；这一趋势已体现在默认 FACADE 的 ImageNet-R 10T/20T/40T ratio 从 0.950、0.900 降至 0.803。表~\ref{tab:deployment_projection_cn} 不外推这一递减趋势，而仅用固定 FACADE-Mem ratio $\rho=0.30$ 将实测工作点转换为 FP16 inference adapter memory；若更长任务流中复用继续累积，该估算对 memory saving 是保守的。
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\setlength{\aboverulesep}{2pt}
+\setlength{\belowrulesep}{2pt}
+\renewcommand{\arraystretch}{0.95}
+\caption{长期/多机部署下的 FP16 inference adapter memory 估算。}
+\label{tab:deployment_projection_cn}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+{Setting} & {$N$} & {Independent} & {FACADE-Mem} & {Saved} \\
+\midrule
+\multirow{3}{*}{ViT-B}
+& $10^4$ & 2.75 GiB & 0.82 GiB & 1.92 GiB \\
+& $10^5$ & 27.47 GiB & 8.24 GiB & 19.23 GiB \\
+& $10^6$ & 274.66 GiB & 82.40 GiB & 192.26 GiB \\
+\midrule
+\multirow{3}{*}{20 MiB/task}
+& $10^4$ & 195.31 GiB & 58.59 GiB & 136.72 GiB \\
+& $10^5$ & 1.91 TiB & 585.94 GiB & 1.34 TiB \\
+& $10^6$ & 19.07 TiB & 5.72 TiB & 13.35 TiB \\
+\bottomrule
+\end{tabular*}
+\tabnote{FP16 LoRA adapter weights only; both rows use a fixed FACADE-Mem ratio $\rho=0.30$ from the observed $0.280$--$0.307$ range, without extrapolating the decreasing-ratio trend in ImageNet-R 10T/20T/40T.}
+\end{table}
+
+若计入训练期 CandidatePool，FACADE 的 total component ratio 在 CIFAR-100 20T、ImageNet-R 10T/20T/40T 上为 1.597/1.853/1.722/1.147；因此若目标转向全生命周期总存储，还需引入 candidate aging、top-$k$ retention 或周期性 merging。
+
+\subsection{消融、敏感性与机制诊断}
+\label{sec:threshold_sensitivity}
+
+阈值敏感性曲线移至补充材料。总体上，较低阈值带来更低 memory ratio 但增加错误共享风险；较高 $\tau_{\mathrm{cand}}$ 则使方法退化到接近 all-private storage。默认 0.7 是面向部署存储的折中点，FACADE-Mem 对应更激进的端侧压缩取舍。
+
+\subsubsection*{机制分析}
+
+各序列中均观察到 candidate-to-shared promotion 与 shared alignment。这里 Shared 表示最终发现的 shared atoms 数量，Align. 表示任务 components 路由到 shared atoms 的 alignment records。ImageNet-R 40T 中 FACADE 发现 343 个 shared atoms，并产生 360 次 promotion 和 1466 次 alignment；Embodied-Ego 10T 中也产生约 39 个 shared atoms。这说明 shared atoms 由跨任务重复功能响应触发，而非预设静态容量或固定压缩比例。
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\setlength{\aboverulesep}{2pt}
+\setlength{\belowrulesep}{2pt}
+\renewcommand{\arraystretch}{0.95}
+\caption{Embodied-Ego 10T 上的关键消融（均值$\pm$标准差，3 seeds）。}
+\label{tab:ablation_cn}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+变体 & {Acc$\uparrow$} & {Comp$\downarrow$} & {Ratio$\downarrow$} & {Shared} & {Align.} \\
+\midrule
+\textbf{Full FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ & $39\pm4$ & $74.7\pm5.7$ \\
+w/o candidate promotion & $35.87\pm1.44$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
+Parameter matching & $35.50\pm1.30$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
+Random matching & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $756.7\pm0.6$ \\
+\bottomrule
+\end{tabular}
+}
+\tabnote{Comp. 为推理阶段 shared+private components；Ratio 相对 960 个 all-private components 计算。}
+\end{table}
+
+\subsubsection*{消融实验}
+
+表~\ref{tab:ablation_cn} 在目标具身协议上验证机制边界：Full FACADE 在几乎保持 all-private 精度的同时将推理 component ratio 降至 0.922；关闭 candidate promotion 或改用 parameter matching 均退化为 all-private 高存储点。Random matching 虽将 ratio 压到 0.211，但准确率明显下降，说明 FACADE 的收益来自功能响应对齐，而不是任意共享。
+
+\section{结论与展望}
+
+本文提出 FACADE，将 LoRA 共享决策从完整 adapter 下沉到 rank-component 级别，并用统一 probe buffer 上的 residual-response signature 发现可复用 functional atoms。FACADE 通过 shared/private/candidate 三池机制在训练期确认跨任务复用，在推理时仅加载任务路由到的 shared atoms 与必要 private atoms，从而直接优化 inference-time adapter footprint。在冻结 ViT-B/16 的六个 task-incremental 序列上，FACADE 接近 Independent LoRA 精度并降低推理 components；ImageNet-R 40T 的 component ratio 为 0.803，FACADE-Mem 进一步达到 $0.280$--$0.307$。未来工作将扩展到导航、操作或控制闭环中的持续适配，并压缩训练期 candidate cache 以覆盖全生命周期总存储。
+
+% \balance  % 需要 balance 包（未安装）；注释掉以保持可编译
+\begin{thebibliography}{99}
+
+\bibitem{de2021continual}
+M.~De Lange, R.~Aljundi, M.~Masana, S.~Parisot, X.~Jia, A.~Leonardis, G.~Slabaugh, and T.~Tuytelaars, ``A continual learning survey: Defying forgetting in classification tasks,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 44, no. 7, pp. 3366--3385, 2021.
+
+\bibitem{wang2024comprehensive}
+L.~Wang, X.~Zhang, H.~Su, and J.~Zhu, ``A comprehensive survey of continual learning: Theory, method and application,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 46, no. 8, pp. 5362--5383, 2024.
+
+\bibitem{grauman2022ego4d}
+K.~Grauman, A.~Westbury, E.~Byrne, Z.~Chavis, A.~Furnari, R.~Girdhar, J.~Hamburger, H.~Jiang, M.~Liu, X.~Liu, M.~Martin, T.~Nagarajan, I.~Radosavovic, S.~Ramalingam, S.~Ryan, J.~Shan, M.~Wray, M.~Xu, E.~Zhongcong, C.~Zhao, S.~Bansal, D.~Batra, V.~Cartillier, S.~Crandall, D.~Damen, G.~M.~Farinella, C.~Fuegen, B.~Ghanem, V.~K.~Ithapu, C.~Jawahar, H.~Joo, K.~Kitani, H.~Li, R.~Newcombe, A.~Oliva, H.~S.~Park, J.~M.~Rehg, Y.~Sato, J.~Shi, M.~Z.~Shou, A.~Torralba, L.~Torresani, M.~Yan, and J.~Malik, ``Ego4D: Around the world in 3,000 hours of egocentric video,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2022, pp. 18995--19012.
+
+\bibitem{damen2022epic}
+D.~Damen, H.~Doughty, G.~M.~Farinella, A.~Furnari, J.~Ma, E.~Kazakos, D.~Moltisanti, J.~Munro, T.~Perrett, W.~Price, and M.~Wray, ``Rescaling egocentric vision: Collection, pipeline and challenges for EPIC-KITCHENS-100,'' \emph{International Journal of Computer Vision}, vol. 130, no. 1, pp. 33--55, 2022.
+
+\bibitem{kolve2017ai2thor}
+E.~Kolve, R.~Mottaghi, D.~Gordon, Y.~Zhu, A.~Gupta, and A.~Farhadi, ``AI2-THOR: An interactive 3D environment for visual AI,'' \emph{arXiv preprint arXiv:1712.05474}, 2017.
+
+\bibitem{savva2019habitat}
+M.~Savva, A.~Kadian, O.~Maksymets, Y.~Zhao, E.~Wijmans, B.~Jain, J.~Straub, J.~Liu, V.~Koltun, J.~Malik, D.~Parikh, and D.~Batra, ``Habitat: A platform for embodied AI research,'' in \emph{Proc. IEEE/CVF International Conference on Computer Vision (ICCV)}, 2019, pp. 9339--9347.
+
+\bibitem{wen2026impact}
+D.~Wen, Z.~Zhong, D.~Schneider, M.~Zaremski, L.~Kunzmann, Y.~Shi, R.~Liu, Y.~Chen, J.~Zheng, J.~Li, \emph{et al.}, ``IMPACT: A dataset for multi-granularity human procedural action understanding in industrial assembly,'' \emph{arXiv preprint arXiv:2604.10409}, 2026.
+
+\bibitem{houlsby2019parameter}
+N.~Houlsby, A.~Giurgiu, S.~Jastrzebski, B.~Morrone, Q.~de Laroussilhe, A.~Gesmundo, M.~Attariyan, and S.~Gelly, ``Parameter-efficient transfer learning for NLP,'' in \emph{Proc. International Conference on Machine Learning (ICML)}, 2019, pp. 2790--2799.
+
+\bibitem{pfeiffer2021adapterfusion}
+J.~Pfeiffer, A.~Ruckl\'{e}, C.~Poth, A.~Kamath, I.~Vuli\'{c}, S.~Ruder, K.~Cho, and I.~Gurevych, ``AdapterFusion: Non-destructive task composition for transfer learning,'' in \emph{Proc. Conference of the European Chapter of the Association for Computational Linguistics (EACL)}, 2021, pp. 487--503.
+
+\bibitem{lester2021power}
+B.~Lester, R.~Al-Rfou, and N.~Constant, ``The power of scale for parameter-efficient prompt tuning,'' in \emph{Proc. Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2021, pp. 3045--3059.
+
+\bibitem{li2021prefix}
+X.~L. Li and P.~Liang, ``Prefix-tuning: Optimizing continuous prompts for generation,'' in \emph{Proc. Annual Meeting of the Association for Computational Linguistics and International Joint Conference on Natural Language Processing (ACL-IJCNLP)}, 2021, pp. 4582--4597.
+
+\bibitem{jia2022visual}
+M.~Jia, L.~Tang, B.-C. Chen, C.~Cardie, S.~Belongie, B.~Hariharan, and S.-N. Lim, ``Visual prompt tuning,'' in \emph{Proc. European Conference on Computer Vision (ECCV)}, 2022, pp. 709--727.
+
+\bibitem{hu2022lora}
+E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang, and W.~Chen, ``LoRA: Low-rank adaptation of large language models,'' in \emph{Proc. International Conference on Learning Representations (ICLR)}, 2022.
+
+\bibitem{wang2022learning}
+Z.~Wang, Z.~Zhang, C.-Y. Lee, H.~Zhang, R.~Sun, X.~Ren, G.~Su, V.~Perot, J.~Dy, and T.~Pfister, ``Learning to prompt for continual learning,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2022, pp. 139--149.
+
+\bibitem{wang2022dualprompt}
+Z.~Wang, Z.~Zhang, S.~Ebrahimi, R.~Sun, H.~Zhang, C.-Y. Lee, X.~Ren, G.~Su, V.~Perot, J.~Dy, and T.~Pfister, ``DualPrompt: Complementary prompting for rehearsal-free continual learning,'' in \emph{Proc. European Conference on Computer Vision (ECCV)}, 2022, pp. 631--648.
+
+\bibitem{liang2024inflora}
+Y.-S. Liang and W.-J. Li, ``InfLoRA: Interference-Free Low-Rank Adaptation for Continual Learning,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2024, pp. 23638--23647.
+
+\bibitem{dosovitskiy2021image}
+A.~Dosovitskiy, L.~Beyer, A.~Kolesnikov, D.~Weissenborn, X.~Zhai, T.~Unterthiner, M.~Dehghani, M.~Minderer, G.~Heigold, S.~Gelly, J.~Uszkoreit, and N.~Houlsby, ``An image is worth 16x16 words: Transformers for image recognition at scale,'' in \emph{Proc. International Conference on Learning Representations (ICLR)}, 2021.
+
+\bibitem{deng2009imagenet}
+J.~Deng, W.~Dong, R.~Socher, L.-J. Li, K.~Li, and L.~Fei-Fei, ``ImageNet: A large-scale hierarchical image database,'' in \emph{Proc. IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}, 2009, pp. 248--255.
+
+\bibitem{krizhevsky2009learning}
+A.~Krizhevsky, ``Learning multiple layers of features from tiny images,'' University of Toronto, Tech. Rep., 2009.
+
+\bibitem{hendrycks2021many}
+D.~Hendrycks, S.~Basart, N.~Mu, S.~Kadavath, F.~Wang, E.~Dorundo, R.~Desai, T.~Zhu, S.~Parajuli, M.~Guo, D.~Song, J.~Steinhardt, and J.~Gilmer, ``The many faces of robustness: A critical analysis of out-of-distribution generalization,'' in \emph{Proc. IEEE/CVF International Conference on Computer Vision (ICCV)}, 2021, pp. 8340--8349.
+
+\bibitem{loshchilov2019decoupled}
+I.~Loshchilov and F.~Hutter, ``Decoupled weight decay regularization,'' in \emph{Proc. International Conference on Learning Representations (ICLR)}, 2019.
+
+\bibitem{moram2025}
+H.~Lu, C.~Zhao, M.~Xue, L.~Yao, K.~Moore, and D.~Gong, ``Little by little: Continual learning via incremental mixture of rank-1 associative memory experts,'' \emph{arXiv preprint arXiv:2506.21035}, 2025.
+
+\bibitem{litelora2026}
+T.~Dieudonn\'{e}, G.~Lanzillotta, E.~Simsar, L.~Barinka, and T.~Hofmann, ``When one adapter speaks for many: Discovering low-rank redundancy in continual fine-tuning,'' \emph{arXiv preprint arXiv:2606.28117}, 2026.
+
+\end{thebibliography}
+
+\end{document}
