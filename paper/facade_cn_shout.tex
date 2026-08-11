@@ -49,13 +49,6 @@
     pdfborder  = {0 0 0}
 }
 
-% 算法
-\usepackage{algorithm}
-\usepackage{algorithmic}
-\floatname{algorithm}{算法}
-\renewcommand{\algorithmicrequire}{\textbf{输入：}}
-\renewcommand{\algorithmicensure}{\textbf{输出：}}
-
 % 列表
 \usepackage{enumitem}
 \setlist{nosep, leftmargin=*, itemsep=0.2em}
@@ -121,21 +114,15 @@ Corresponding author: zxycs@zqu.edu.cn}}
 
 \subsection*{持续学习与具身感知的部署瓶颈}
 
-具身智能系统通常需要在第一视角视觉、交互动作和空间环境之间建立持续联系；Ego4D~\cite{grauman2022ego4d} 等第一视角数据集与 Habitat~\cite{savva2019habitat} 等具身环境，均表明长期感知前端是感知--行动系统的重要基础模块。持续学习通常关注模型如何从非平稳任务序列中获取新知识并缓解干扰~\cite{wang2024comprehensive}；而在预训练视觉 backbone 已广泛可用的具身感知场景中，更常见的部署需求是冻结 backbone，并在新场景、新物体和新动作上下文中进行轻量持续适配。
-
-这一转变也改变了瓶颈所在。长期运行的机器人或可穿戴智能体受限于端侧存储和计算预算；若为每个任务独立保存 rank-4 LoRA adapter，任务数增加会直接带来推理期 adapter footprint 的线性增长。本文采用 task-incremental 具身感知适配设定，核心问题不再只是传统灾难性遗忘，而是\emph{如何在保持 task-specific 感知能力的同时，控制端侧推理时实际加载的 adapter components}。
+具身智能系统通常需要在第一视角视觉、交互动作和空间环境之间建立持续联系；Ego4D~\cite{grauman2022ego4d} 等第一视角数据集与 Habitat~\cite{savva2019habitat} 等具身环境，均表明长期感知前端是感知--行动系统的重要基础模块。持续学习关注非平稳任务序列中的新知识获取与干扰缓解~\cite{wang2024comprehensive}；而在预训练视觉 backbone 已广泛可用的具身感知场景中，常见部署需求是冻结 backbone 并进行轻量持续适配。此时瓶颈从单纯遗忘转向端侧推理 footprint：若为每个任务独立保存 rank-4 LoRA adapter，任务数增加会直接带来 adapter components 的线性增长。
 
 \subsection*{面向持续学习的参数高效适配}
 
-参数高效微调通过在冻结 backbone 上注入少量可训练参数实现任务适配，代表方法包括 adapter 模块~\cite{houlsby2019parameter}、prompt tuning~\cite{lester2021power} 和 LoRA~\cite{hu2022lora}。LoRA 将更新量写为 $\Delta W=sBA$ 并注入注意力层权重，因其低秩、即插即用和训练代价小而适合持续适配。将 PEFT 与持续学习结合的工作包括 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt}、InfLoRA~\cite{liang2024inflora} 和 AdapterFusion~\cite{pfeiffer2021adapterfusion} 等，它们分别在 prompt 选择、低秩子空间约束或 adapter 级融合上建模跨任务关系。
-
-这些方法为持续适配提供了重要基础，但其共享粒度通常停留在 prompt、adapter 或子空间级别。对于第一视角具身感知，不同动作和场景往往共享更细粒度的视觉加工模式，例如手-物接触区域、局部边缘、运动方向和空间关系。若把完整 adapter 作为不可分割的共享单元，就难以区分同一 adapter 内部哪些更新可复用、哪些应保留为任务私有信息。因此，面向具身端侧部署的持续适配需要更细粒度、且可以直接核算部署 footprint 的 adapter 复用单元。
+参数高效微调通过在冻结 backbone 上注入少量可训练参数实现任务适配，代表方法包括 adapter 模块~\cite{houlsby2019parameter}、prompt tuning~\cite{lester2021power} 和 LoRA~\cite{hu2022lora}。持续 PEFT 方法如 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt}、InfLoRA~\cite{liang2024inflora} 和 AdapterFusion~\cite{pfeiffer2021adapterfusion} 分别从 prompt 选择、低秩子空间约束或 adapter 级融合建模跨任务关系，但共享粒度通常停留在 prompt、adapter 或子空间级别。第一视角具身感知中的手-物交互、局部边缘和空间关系等冗余更细，因此需要可直接核算部署 footprint 的 component-level 复用单元。
 
 \subsection*{细粒度跨任务知识复用}
 
-近期可核验的预印本也开始探索低秩更新中的细粒度复用结构：MoRAM~\cite{moram2025} 将 rank-1 adapters 视为可增量扩展的 memory experts，LiteLoRA~\cite{litelora2026} 则从连续微调中的 adapter 冗余出发学习复用低秩表示。它们提示 rank-component 或低秩子结构是有潜力的复用粒度，但目标协议、路由时机和部署核算口径均不同于本文；FACADE 关注冻结 ViT-B/16 第一视角任务流中的 inference-time LoRA component footprint，并以统一 probe activations 上的功能响应而非裸参数相似性定义复用。
-
-FACADE 的差异在于，它不直接比较裸 LoRA 参数，也不要求不同任务的 LoRA basis 全局对齐。我们将每个 rank-one component 视为可执行的 functional atom，并在统一 probe activations 上比较其 residual-response signature。这样，跨任务复用由 component 对前向激活的实际功能影响决定，而不是由可能受旋转、置换和尺度不确定性影响的参数相似性决定。进一步地，FACADE 通过 shared/private/candidate 三池机制和 candidate-confirmed promotion 区分“已确认可复用”“待确认”和“任务私有”三种状态，使 rank-component 复用能够对应到长期具身端侧感知中的实际 inference-time memory 管理。
+近期工作也开始探索低秩更新中的细粒度复用：MoRAM~\cite{moram2025} 将 rank-1 adapters 视为可增量扩展的 memory experts，LiteLoRA~\cite{litelora2026} 则从连续微调中的 adapter 冗余出发学习复用低秩表示。它们提示 rank-component 或低秩子结构是有潜力的复用粒度；FACADE 进一步面向冻结 ViT-B/16 第一视角任务流中的 inference-time LoRA component footprint，并以统一 probe activations 上的功能响应而非裸参数相似性定义复用。
 
 \begin{figure*}[tp]
     \centering
@@ -202,38 +189,15 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
 
 \subsection{推理路由与存储核算}
 
-部署任务 $t$ 时，FACADE 在每个注入位置 $g$ 加载 $\mathcal{R}_{t,g}$ 中的 shared atoms 和 $\mathcal{P}_{t,g}$ 中仍保留的 private atoms：
-\begin{equation}
-    \Delta W_{t,g}^{\mathrm{FACADE}}
-    =
-    \sum_{a\in\mathcal{R}_{t,g}}a
-    +
-    \sum_{c\in\mathcal{P}_{t,g}}c.
-\end{equation}
-Candidate pool 不参与该推理更新。因此，本文报告的推理阶段 component memory 为
+部署任务 $t$ 时，FACADE 在每个注入位置 $g$ 仅加载 $\mathcal{R}_{t,g}$ 中的 shared atoms 和 $\mathcal{P}_{t,g}$ 中仍保留的 private atoms，Candidate pool 不参与推理。因此，本文报告的推理阶段 component memory 为
 \begin{equation}
     \sum_{g\in\mathcal{G}}|\mathcal{S}_g|
     +
     \sum_{t=1}^{T}\sum_{g\in\mathcal{G}}|\mathcal{P}_{t,g}|.
 \end{equation}
 
-\begin{algorithm}[htbp]
-\caption{FACADE 训练期分解与路由构建}
-\label{alg:facade_main_cn}
-\footnotesize
-\begin{algorithmic}[1]
-\REQUIRE 任务流 $\{\mathcal{T}_t\}_{t=1}^{T}$，注入位置 $\mathcal{G}$，阈值 $\tau_{\mathrm{sh}},\tau_{\mathrm{cand}}$，probe buffer $\mathcal{B}$
-\ENSURE shared pools $\{\mathcal{S}_g\}$，private pools $\{\mathcal{P}_{t,g}\}$，task routes $\{\mathcal{R}_{t,g}\}$
-\STATE 初始化 $\mathcal{S}_g,\mathcal{C}_g,\mathcal{P}_{t,g},\mathcal{R}_{t,g}\leftarrow\emptyset$
-\FOR{$t=1,\ldots,T$}
-    \STATE 训练 temporary LoRA，更新 $\mathcal{B}$，收集 $\{X_{t,g}\}_{g\in\mathcal{G}}$
-    \STATE 将各 $\Delta W_{t,g}$ 分解为 rank-one atoms，并计算当前 signatures
-    \STATE 若 atom 匹配 $\mathcal{S}_g$，路由到对应 shared atom
-    \STATE 否则若匹配 $\mathcal{C}_g$，将 candidate 晋升为 shared 并更新相关任务路由
-    \STATE 否则将 atom 写入 $\mathcal{P}_{t,g}$ 与 $\mathcal{C}_g$
-\ENDFOR
-\end{algorithmic}
-\end{algorithm}
+\paragraph*{Procedure.}
+对每个到达任务，FACADE 冻结 backbone，训练 temporary LoRA 与任务头，并用更新后的 probe buffer 收集各注入位置 activations。随后将 temporary LoRA 分解为 rank-one atoms，依次匹配 shared pool 与 candidate pool；匹配 shared 时直接路由，匹配 candidate 时晋升为 shared，否则写入 private pool 与 candidate pool。训练结束后保存 shared/private pools 与任务路由，推理时仅加载路由选中的 atoms。
 
 \section{实验}
 \label{sec:experiments}
