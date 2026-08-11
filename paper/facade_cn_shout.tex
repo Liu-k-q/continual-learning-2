@@ -335,20 +335,10 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
 
 在两个目标具身协议上，FACADE 均保持接近 Independent LoRA 的精度，并将 960 个 components 降至约 885 和 877。由于 Embodied-Ego 与 Embodied-Ego-B 使用无重叠动作类别，该结果说明第一视角 perception backbone 中存在可被 component-level routing 利用的跨任务适配冗余。
 
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.88\linewidth]{fig2_heatmap.png}
-    \caption{Embodied-Ego 10T 上任务对之间的 shared-atom 复用结构。}
-    \label{fig:embodied_pair_matrix_cn}
-\end{figure}
-
-\subsection{具身复用与部署 Memory--Accuracy 分析}
+\subsection{部署 Memory--Accuracy 分析}
 \label{sec:embodied_reuse_analysis}
 
-图~\ref{fig:embodied_pair_matrix_cn} 检查 FACADE 是否真的在具身任务间发现共享结构，而不是仅报告更少参数。Embodied-Ego 10T 上平均产生约 39 个 shared atoms、41 次 promotion 和 75 次 alignment；非相邻任务间也出现共享连线，说明复用来自 FACADE 的 functional alignment records，而非人工语义标注或任务顺序假设。这一结果支持本文的核心假设：长期第一视角任务流中存在可复用的视觉适配功能。
-
-\subsubsection*{部署 Memory--Accuracy 分析}
-\label{sec:memory_analysis}
+除主表中的 component ratio 外，FACADE 的 alignment records 也显示其确实在具身任务间发现共享结构：Embodied-Ego 10T 上平均产生约 39 个 shared atoms、41 次 promotion 和 75 次 alignment。完整任务对复用热图见补充材料。
 
 \begin{figure}[htbp]
     \centering
