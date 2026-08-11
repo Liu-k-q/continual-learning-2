@@ -382,7 +382,7 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
 & $10^6$ & 19.07 TiB & 5.72 TiB & 13.35 TiB \\
 \bottomrule
 \end{tabular*}
-\tabnote{FP16 LoRA adapter weights only; both rows use a fixed FACADE-Mem ratio $\rho=0.30$ from the observed $0.280$--$0.307$ range, without extrapolating the decreasing-ratio trend in ImageNet-R 10T/20T/40T.}
+\tabnote{仅计 FP16 LoRA adapter weights；FACADE-Mem 固定取 $\rho=0.30$，不外推长序列递减趋势。}
 \end{table}
 
 若计入训练期 CandidatePool，FACADE 的 total component ratio 在 CIFAR-100 20T、ImageNet-R 10T/20T/40T 上为 1.597/1.853/1.722/1.147；因此若目标转向全生命周期总存储，还需引入 candidate aging、top-$k$ retention 或周期性 merging。
