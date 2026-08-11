@@ -241,7 +241,7 @@ Candidate pool 不参与该推理更新。因此，本文报告的推理阶段 c
 \subsection{实验设置：具身长期感知适配协议}
 \label{sec:embodied_protocol}
 
-实验围绕四个问题展开：FACADE 是否能在接近 Independent LoRA 感知性能的同时减少推理期 components；这种复用是否出现在 fixed-manifest low-shot Embodied-Ego 协议中；保精度与强压缩两个工作点如何体现 memory--accuracy trade-off；以及收益是否确实来自功能响应对齐而非任意共享或裸参数匹配。表~\ref{tab:main_results_cn_full} 首先给出默认保精度工作点，后续图表进一步分析具身复用结构、激进部署压缩和机制边界。
+实验评估 FACADE 在标准视觉与第一视角具身任务流中的 accuracy--memory trade-off，并通过部署分析和消融检验 functional matching 的作用。表~\ref{tab:main_results_cn_full} 给出默认保精度工作点。
 
 \begin{table*}[t]
 \centering
@@ -297,7 +297,7 @@ Candidate pool 不参与该推理更新。因此，本文报告的推理阶段 c
 \tabnote{Embodied-Ego 与 Embodied-Ego-B 由 IMPACT v1.1 ego-view videos 构造，且动作类别无重叠。Components 为推理阶段 shared+private rank components；Ratio 相对 rank-4 Independent LoRA 计算。}
 \end{table*}
 
-我们在 task-incremental continual adaptation 设置下评估 FACADE：任务按序到达，评估时使用对应任务的分类头与 task-specific adapter memory，使比较聚焦于感知性能与推理期 adapter footprint 的折中。标准视觉序列包括 Split CIFAR-100~\cite{krizhevsky2009learning} 20T（每任务 5 类）和 Split ImageNet-R~\cite{hendrycks2021many} 20T/40T（每任务 10/5 类）；二者检验标准视觉任务流中不同长度下的 adapter 复用。为检验第一视角具身感知前端中的复用现象，我们进一步从 IMPACT v1.1 ego-view videos~\cite{wen2026impact} 构造两个固定-manifest low-shot 协议：\textbf{Embodied-Ego 10T} 使用 50 个 action classes、每任务 5 类、每类 20/20 张训练/测试帧；\textbf{Embodied-Ego-B 10T} 使用无重叠 classes 51--100，每类 18/18 张训练/测试帧。二者将动作类别拆分为两组无重叠 50 类协议，以在相同 10T/5 类每任务结构下提供独立类别组复核。少量训练帧用于模拟端侧具身场景中的有限标注预算；所有方法共享相同任务划分、采样清单和样本预算。它们用于评估 egocentric embodied perception front-end 的持续视觉适配，而非新的公认 benchmark 或闭环控制评测。
+我们在 task-incremental continual adaptation 设置下评估 FACADE：任务按序到达，评估时使用对应任务的分类头与 task-specific adapter memory，使比较聚焦于感知性能与推理期 adapter footprint 的折中。标准视觉序列包括 Split CIFAR-100~\cite{krizhevsky2009learning} 20T（每任务 5 类）和 Split ImageNet-R~\cite{hendrycks2021many} 20T/40T（每任务 10/5 类），用于检验不同长度任务流中的 adapter 复用。第一视角具身序列由 IMPACT v1.1 ego-view videos~\cite{wen2026impact} 构造：\textbf{Embodied-Ego 10T} 使用 50 个 action classes、每任务 5 类、每类 20/20 张训练/测试帧；\textbf{Embodied-Ego-B 10T} 使用无重叠 classes 51--100，每类 18/18 张训练/测试帧。所有方法共享相同任务划分、采样清单和样本预算。
 
 \subsubsection*{指标、实现细节与比较方法}
 \label{sec:metrics_and_baselines}
@@ -320,7 +320,7 @@ Components 统计测试时实际保存并加载的 LoRA rank-one components。In
 
 Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009imagenet} 并全程冻结；LoRA 注入每个 Transformer block 的 attention Q/V projection，默认 rank $r=4$、$\alpha=8$。所有任务训练 3 epochs，AdamW~\cite{loshchilov2019decoupled} 学习率 $10^{-3}$，weight decay 0.01，batch size 8。FACADE 默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$，probe buffer 容量 200，每任务采样 20 个样本更新 buffer。主结果报告 seeds 0/1/2 的均值与标准差。
 
-比较方法包括 Linear Probe、Independent LoRA~\cite{hu2022lora}、DualLoRA、InfLoRA~\cite{liang2024inflora} 和 FACADE。Independent LoRA 是 per-task adapter 表达能力与线性存储增长的主要参照；DualLoRA 是本文实现的粗粒度 shared/private adapter baseline，在 adapter 级别而非 rank-component 级别分配共享与私有容量；InfLoRA 主要面向低秩子空间干扰抑制，而 FACADE 面向推理期 component 复用。L2P~\cite{wang2022learning} 与 DualPrompt~\cite{wang2022dualprompt} 属于 prompt-based continual learning 方法，其核心接口是 prompt selection 与 prompt pool 管理，而非 task-routed LoRA adapter/component storage；因此它们不共享本文的 inference-time LoRA component footprint 口径，未纳入主表的 apples-to-apples 部署比较。MoRAM~\cite{moram2025} 和 LiteLoRA~\cite{litelora2026} 是近期可核验的低秩细粒度复用相关工作，但二者分别侧重 rank-1 memory/expert routing 和 adapter-level redundancy/reuse，目标协议、路由/压缩时机和 memory 口径均不同于本文的冻结 ViT-B/16、第一视角 task-incremental inference-footprint 设置。为避免将不同协议下的实现结果误作 apples-to-apples 比较，本文将这些方法用于相关工作中的概念定位，而主表只比较可在同一 task-specific PEFT 部署协议下复现和统计的 baselines。
+比较方法包括 Linear Probe、Independent LoRA~\cite{hu2022lora}、DualLoRA、InfLoRA~\cite{liang2024inflora} 和 FACADE。Linear Probe 与 Independent LoRA 分别提供无 adapter 与 per-task adapter 参照；DualLoRA 是 adapter-level shared/private baseline；InfLoRA 是低秩持续适配 baseline。主表只比较可在同一 task-specific LoRA footprint 口径下复现和统计的 baselines。
 
 \subsection{主结果：感知精度与推理期组件数}
 \label{sec:main_results}
@@ -381,14 +381,12 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
 
 若计入训练期 CandidatePool，FACADE 的 total component ratio 在 CIFAR-100 20T、ImageNet-R 20T/40T 上为 1.597/1.722/1.147；因此若目标转向全生命周期总存储，还需引入 candidate aging、top-$k$ retention 或周期性 merging。
 
-\subsection{消融、敏感性与机制诊断}
+\subsection{消融与机制诊断}
 \label{sec:threshold_sensitivity}
 
 阈值控制 FACADE 的 reuse aggressiveness：较低阈值带来更低 memory ratio 但增加错误共享风险；较高 $\tau_{\mathrm{cand}}$ 则使方法退化到接近 all-private storage。默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ 是面向部署存储的折中点，FACADE-Mem 使用 $\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$ 对应更激进的端侧压缩取舍。
 
-\subsubsection*{机制分析}
-
-各序列中均观察到 candidate-to-shared promotion 与 shared alignment。这里 Shared 表示最终发现的 shared atoms 数量，Align. 表示任务 components 路由到 shared atoms 的 alignment records。ImageNet-R 40T 中 FACADE 发现 343 个 shared atoms，并产生 360 次 promotion 和 1466 次 alignment；Embodied-Ego 10T 中也产生约 39 个 shared atoms。这说明 shared atoms 由跨任务重复功能响应触发，而非预设静态容量或固定压缩比例。
+各序列中均观察到 candidate-to-shared promotion 与 shared alignment。ImageNet-R 40T 中 FACADE 发现 343 个 shared atoms，并产生 360 次 promotion 和 1466 次 alignment；Embodied-Ego 10T 中也产生约 39 个 shared atoms。这说明 shared atoms 由跨任务重复功能响应触发，而非预设静态容量或固定压缩比例。表~\ref{tab:ablation_cn} 进一步在目标具身协议上验证机制边界。
 
 \begin{table}[htbp]
 \centering
@@ -414,9 +412,7 @@ Random matching & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $75
 \tabnote{Comp. 为推理阶段 shared+private components；Ratio 相对 960 个 all-private components 计算。}
 \end{table}
 
-\subsubsection*{消融实验}
-
-表~\ref{tab:ablation_cn} 在目标具身协议上验证机制边界：Full FACADE 在几乎保持 all-private 精度的同时将推理 component ratio 降至 0.922；关闭 candidate promotion 或改用 parameter matching 均退化为 all-private 高存储点。Random matching 虽将 ratio 压到 0.211，但准确率明显下降，说明 FACADE 的收益来自功能响应对齐，而不是任意共享。
+Full FACADE 在几乎保持 all-private 精度的同时将推理 component ratio 降至 0.922；关闭 candidate promotion 或改用 parameter matching 均退化为 all-private 高存储点。Random matching 虽将 ratio 压到 0.211，但准确率明显下降，说明 FACADE 的收益来自功能响应对齐，而不是任意共享。
 
 \section{结论与展望}
 
