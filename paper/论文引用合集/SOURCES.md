@@ -4,12 +4,12 @@ This folder contains the 18 PDF files corresponding to all bibliography entries 
 
 | Bib key | Local file | Public source / paper page |
 |---|---|---|
-| `wang2024comprehensive` | `Wang2024_ComprehensiveSurveyContinualLearning.pdf` | https://doi.org/10.1109/TPAMI.2024.3367329 |
+| `wang2024comprehensive` | `Wang2024_ComprehensiveSurveyContinualLearning.pdf` | https://doi.org/10.1109/TPAMI.2024.3367329; local PDF is the publicly available arXiv v3 text corresponding to the TPAMI article metadata used in the bibliography. |
 | `grauman2022ego4d` | `Grauman2022_Ego4D.pdf` | https://openaccess.thecvf.com/content/CVPR2022/html/Grauman_Ego4D_Around_the_World_in_3000_Hours_of_Egocentric_Video_CVPR_2022_paper.html |
 | `savva2019habitat` | `Savva2019_Habitat.pdf` | https://openaccess.thecvf.com/content_ICCV_2019/html/Savva_Habitat_A_Platform_for_Embodied_AI_Research_ICCV_2019_paper.html |
 | `wen2026impact` | `Wen2026_IMPACT.pdf` | https://arxiv.org/abs/2604.10409 |
 | `houlsby2019parameter` | `Houlsby2019_ParameterEfficientTransfer.pdf` | https://proceedings.mlr.press/v97/houlsby19a.html |
-| `pfeiffer2021adapterfusion` | `Pfeiffer2021_AdapterFusion.pdf` | https://aclanthology.org/2021.eacl-main.39/ |
+| `pfeiffer2021adapterfusion` | `Pfeiffer2021_AdapterFusion.pdf` | https://aclanthology.org/2021.eacl-main.39/; local PDF is the EACL proceedings PDF from ACL Anthology. |
 | `lester2021power` | `Lester2021_PromptTuning.pdf` | https://aclanthology.org/2021.emnlp-main.243/ |
 | `hu2022lora` | `Hu2022_LoRA.pdf` | https://openreview.net/forum?id=nZeVKeeFYf9 |
 | `wang2022learning` | `Wang2022_L2P_LearningToPrompt.pdf` | https://openaccess.thecvf.com/content/CVPR2022/html/Wang_Learning_To_Prompt_for_Continual_Learning_CVPR_2022_paper.html |

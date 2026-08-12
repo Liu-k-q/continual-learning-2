@@ -176,35 +176,35 @@ Dataset & Method & {Avg Acc} & {Components} & {Ratio} \\
 \multirow{5}{*}{CIFAR-100 20T}
 & Linear Probe & $92.97\pm0.55$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $94.60\pm0.79$ & $1920\pm0$ & $1.000\pm0.000$ \\
-& DualLoRA & $90.62\pm0.98$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& Shared/Private LoRA (ours) & $90.62\pm0.98$ & $2016\pm0$ & $1.050\pm0.000$ \\
 & InfLoRA & $94.30\pm1.00$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $94.68\pm1.01$ & $1753\pm18$ & $0.913\pm0.009$ \\
 \midrule
 \multirow{5}{*}{ImageNet-R 20T}
 & Linear Probe & $69.32\pm0.22$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $78.80\pm0.37$ & $1920\pm0$ & $1.000\pm0.000$ \\
-& DualLoRA & $74.56\pm0.75$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& Shared/Private LoRA (ours) & $74.56\pm0.75$ & $2016\pm0$ & $1.050\pm0.000$ \\
 & InfLoRA & $79.75\pm0.84$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $78.58\pm0.60$ & $1729\pm3$ & $0.900\pm0.002$ \\
 \midrule
 \multirow{5}{*}{ImageNet-R 40T}
 & Linear Probe & $75.09\pm0.66$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $81.44\pm0.84$ & $3840\pm0$ & $1.000\pm0.000$ \\
-& DualLoRA & $78.19\pm0.98$ & $3936\pm0$ & $1.025\pm0.000$ \\
+& Shared/Private LoRA (ours) & $78.19\pm0.98$ & $3936\pm0$ & $1.025\pm0.000$ \\
 & InfLoRA & $82.73\pm1.15$ & $3840\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $81.02\pm0.28$ & $3085\pm47$ & $0.803\pm0.012$ \\
 \midrule
 \multirow{5}{*}{Embodied-Ego 10T}
 & Linear Probe & $33.80\pm1.08$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $35.90\pm1.25$ & $960\pm0$ & $1.000\pm0.000$ \\
-& DualLoRA & $34.73\pm1.82$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& Shared/Private LoRA (ours) & $34.73\pm1.82$ & $1056\pm0$ & $1.100\pm0.000$ \\
 & InfLoRA & $34.90\pm1.57$ & $960\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ \\
 \midrule
 \multirow{5}{*}{Embodied-Ego-B 10T}
 & Linear Probe & $40.59\pm1.79$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $44.56\pm1.76$ & $960\pm0$ & $1.000\pm0.000$ \\
-& DualLoRA & $39.37\pm4.02$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& Shared/Private LoRA (ours) & $39.37\pm4.02$ & $1056\pm0$ & $1.100\pm0.000$ \\
 & InfLoRA & $44.19\pm1.96$ & $960\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $44.07\pm3.37$ & $877\pm8$ & $0.913\pm0.008$ \\
 \bottomrule
@@ -236,7 +236,7 @@ In task-incremental evaluation, each method uses the corresponding task head and
 
 The backbone is an ImageNet-pretrained ViT-B/16~\cite{dosovitskiy2021image,deng2009imagenet} and is frozen throughout. LoRA is injected into the attention Q/V projections of each Transformer block with default rank $r=4$ and $\alpha=8$. All tasks are trained for 3 epochs using AdamW~\cite{loshchilov2019decoupled}, learning rate $10^{-3}$, weight decay 0.01, and batch size 8. FACADE uses $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ by default, a probe buffer capacity of 200, and 20 samples per task to update the buffer. Main results report the mean and standard deviation over seeds 0/1/2.
 
-Baselines include Linear Probe, Independent LoRA~\cite{hu2022lora}, our implemented DualLoRA baseline, InfLoRA~\cite{liang2024inflora}, and FACADE. Linear Probe and Independent LoRA provide no-adapter and per-task-adapter references, respectively. DualLoRA denotes our adapter-level shared/private LoRA baseline under the same training and component-counting protocol, and InfLoRA is a low-rank continual adaptation baseline. The main table includes only baselines that can be reproduced and counted under the same task-specific LoRA footprint protocol.
+Baselines include Linear Probe, Independent LoRA~\cite{hu2022lora}, Shared/Private LoRA (ours), InfLoRA~\cite{liang2024inflora}, and FACADE. Linear Probe and Independent LoRA provide no-adapter and per-task-adapter references, respectively. Shared/Private LoRA is our adapter-level shared/private LoRA baseline under the same training and component-counting protocol, and InfLoRA is a low-rank continual adaptation baseline. The main table includes only baselines that can be reproduced and counted under the same task-specific LoRA footprint protocol.
 
 \subsection{Main Results: Perceptual Accuracy and Inference Components}
 \label{sec:main_results}
@@ -352,7 +352,7 @@ D.~Wen, Z.~Zhong, D.~Schneider, M.~Zaremski, L.~Kunzmann, Y.~Shi, R.~Liu, Y.~Che
 N.~Houlsby, A.~Giurgiu, S.~Jastrzebski, B.~Morrone, Q.~de Laroussilhe, A.~Gesmundo, M.~Attariyan, and S.~Gelly, ``Parameter-efficient transfer learning for NLP,'' in \emph{Proc. International Conference on Machine Learning (ICML)}, 2019, pp. 2790--2799.
 
 \bibitem{pfeiffer2021adapterfusion}
-J.~Pfeiffer, A.~Ruckl\'{e}, C.~Poth, A.~Kamath, I.~Vuli\'{c}, S.~Ruder, K.~Cho, and I.~Gurevych, ``AdapterFusion: Non-destructive task composition for transfer learning,'' in \emph{Proc. Conference of the European Chapter of the Association for Computational Linguistics (EACL)}, 2021, pp. 487--503.
+J.~Pfeiffer, A.~Kamath, A.~Ruckl\'{e}, K.~Cho, and I.~Gurevych, ``AdapterFusion: Non-destructive task composition for transfer learning,'' in \emph{Proc. Conference of the European Chapter of the Association for Computational Linguistics (EACL)}, 2021, pp. 487--503.
 
 \bibitem{lester2021power}
 B.~Lester, R.~Al-Rfou, and N.~Constant, ``The power of scale for parameter-efficient prompt tuning,'' in \emph{Proc. Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2021, pp. 3045--3059.
