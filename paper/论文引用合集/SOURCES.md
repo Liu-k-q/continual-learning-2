@@ -1,6 +1,6 @@
 # Reference PDF Source Index
 
-This folder contains the 18 PDF files corresponding to all bibliography entries in `paper/facade_en_shout.tex`.
+This folder contains the 18 PDF files corresponding to all bibliography entries in `paper/facade_cn_shout.tex`.
 
 | Bib key | Local file | Public source / paper page |
 |---|---|---|
