@@ -20,7 +20,7 @@ This folder contains the 18 PDF files corresponding to all bibliography entries 
 | `krizhevsky2009learning` | `Krizhevsky2009_LearningFeaturesTinyImages.pdf` | https://www.cs.toronto.edu/~kriz/learning-features-2009-TR.pdf |
 | `hendrycks2021many` | `Hendrycks2021_ManyFacesRobustness.pdf` | https://openaccess.thecvf.com/content/ICCV2021/html/Hendrycks_The_Many_Faces_of_Robustness_A_Critical_Analysis_of_Out-of-Distribution_Generalization_ICCV_2021_paper.html |
 | `loshchilov2019decoupled` | `Loshchilov2019_AdamW.pdf` | https://openreview.net/forum?id=Bkg6RiCqY7 |
-| `moram2025` | `Lu2025_MoRAM.pdf` | https://arxiv.org/abs/2506.21035 |
-| `litelora2026` | `Dieudonne2026_LiteLoRA.pdf` | https://arxiv.org/abs/2606.28117 |
+| `moram2025` | `Lu2025_MoRAM.pdf` | https://arxiv.org/abs/2506.21035; accepted at ICML 2026. |
+| `litelora2026` | `Dieudonne2026_LiteLoRA.pdf` | https://arxiv.org/abs/2606.28117; ColorAI @ ICML 2026 workshop. |
 
 Validation performed on 2026-08-12: all 18 local files have a `%PDF-` file header.
