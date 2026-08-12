@@ -91,7 +91,7 @@ Corresponding author: zxycs@zqu.edu.cn}}
 \begin{figure*}[tp]
     \centering
     \includegraphics[width=0.95\textwidth]{facade_flow.png}%
-    \caption{FACADE 流程：训练 temporary LoRA，分解 rank-one functional atoms，并通过 probe-response matching 构建 shared/private 路由。}
+    \caption{FACADE 流程：训练 temporary LoRA，分解 rank-one atoms，并在统一 probe buffer 上匹配 residual-response signatures 以构建 shared/private 路由。}
     \label{fig:facade_flow}
 \end{figure*}
 
@@ -117,7 +117,7 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
     \quad s=\frac{\alpha}{r}.
 \end{aligned}
 \end{equation}
-其中 $b_{t,g,i}$ 是 $B_{t,g}$ 的第 $i$ 列，$a_{t,g,i}^{\top}$ 是 $A_{t,g}$ 的第 $i$ 行。每个 $c_{t,g,i}$ 是固定注入位置内可独立执行的 rank-one residual operator，可被单独保存、复用或路由；本文将其作为操作性的 functional atom，并仅在相同注入位置和统一 probe activations 上比较其功能相似性。
+其中 $b_{t,g,i}$ 是 $B_{t,g}$ 的第 $i$ 列，$a_{t,g,i}^{\top}$ 是 $A_{t,g}$ 的第 $i$ 行。每个 $c_{t,g,i}$ 是固定注入位置内可独立执行的 rank-one residual operator，可被单独保存、复用或路由；本文将其作为操作性的 functional atom，而不假设 LoRA factors 的 rank-one 表示数学唯一。
 
 \subsection{基于 Probe 的功能响应签名}
 
@@ -153,7 +153,7 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
 
 \subsection{推理路由与存储核算}
 
-部署任务 $t$ 时，FACADE 在每个注入位置 $g$ 仅加载 $\mathcal{R}_{t,g}$ 中的 shared atoms 和 $\mathcal{P}_{t,g}$ 中仍保留的 private atoms；candidate pool 仅是训练期缓存，不参与推理。因此，本文报告的推理阶段 component memory 为
+部署任务 $t$ 时，FACADE 仅使用 $\mathcal{R}_{t,g}$ 中的 shared atoms 和 $\mathcal{P}_{t,g}$ 中仍保留的 private atoms；candidate pool 仅是训练期缓存。本文的 Components 统计支持所有已学任务所需保存的 inference-time adapter library footprint，而非单次输入激活的 atoms 数，因此为
 \begin{equation}
     \sum_{g\in\mathcal{G}}|\mathcal{S}_g|
     +
@@ -161,8 +161,7 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
 \end{equation}
 
 \paragraph*{Procedure.}
-对每个到达任务，FACADE 冻结 backbone，训练 temporary LoRA 与任务头，并用更新后的 probe buffer 收集各注入位置 activations。随后将 temporary LoRA 分解为 rank-one atoms，依次匹配 shared pool 与 candidate pool；匹配 shared 时直接路由，匹配 candidate 时晋升为 shared，否则写入 private pool 与 candidate pool。训练结束后保存 shared/private pools 与任务路由，推理时仅加载路由选中的 atoms。
-
+对每个到达任务，FACADE 依次：(1) 冻结 backbone 并训练 temporary LoRA 与任务头；(2) 收集 probe activations；(3) 分解 rank-one atoms 并计算 signatures；(4) 匹配 shared/candidate pools，匹配失败则写入 private/candidate pools；(5) 保存 pools 与任务路由。
 \section{实验}
 \label{sec:experiments}
 
@@ -222,11 +221,10 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
 \bottomrule
 \end{tabular*}
 }
-\tabnote{Embodied-Ego 与 Embodied-Ego-B 是本文基于 IMPACT ego-view frames 自定义构造的低样本协议，且动作类别无重叠。Components 为推理阶段 shared+private rank components；Ratio 相对 rank-4 Independent LoRA 计算。}
+\tabnote{Embodied-Ego 与 Embodied-Ego-B 是本文基于 IMPACT ego-view frames 自定义构造的低样本协议，且动作类别无重叠。Components 为推理阶段 shared+private rank components；Ratio 相对 rank-4 Independent LoRA 计算；分类头为各方法共有，未计入。}
 \end{table*}
 
-我们在 task-incremental continual adaptation 设置下评估 FACADE：任务按序到达，评估时使用对应任务的分类头与 task-specific adapter memory，使比较聚焦于感知性能与推理期 adapter footprint 的折中。标准视觉序列包括 Split CIFAR-100~\cite{krizhevsky2009learning} 20T（每任务 5 类）和 Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T（每任务 10/5 类），用于检验不同长度任务流中的 adapter 复用。第一视角序列由本文从 IMPACT~\cite{wen2026impact} 中抽取 ego-view frames 构造：\textbf{Embodied-Ego 10T} 使用 50 个 action classes、每任务 5 类、每类 20/20 张训练/测试帧；\textbf{Embodied-Ego-B 10T} 使用无重叠 classes 51--100，每类 18/18 张训练/测试帧。上述类别、任务和采样清单均由本文固定，不是 IMPACT 原论文预定义 benchmark；所有方法共享相同样本预算。该协议用于隔离感知前端 adapter memory 问题，不评估闭环控制。
-
+我们在 task-incremental continual adaptation 设置下评估 FACADE：任务按序到达，测试阶段任务 ID 可用，并使用对应任务的分类头与 task-specific adapter memory；本文不评估 task inference 或 class-incremental classification。标准视觉序列包括 Split CIFAR-100~\cite{krizhevsky2009learning} 20T（每任务 5 类）和 Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T（每任务 10/5 类）。第一视角序列由本文从 IMPACT~\cite{wen2026impact} 中抽取 ego-view frames 构造：\textbf{Embodied-Ego 10T} 使用 50 个 action classes、每任务 5 类、每类 20/20 张训练/测试帧；\textbf{Embodied-Ego-B 10T} 使用无重叠 classes 51--100，每类 18/18 张训练/测试帧。上述划分均由本文固定，不是 IMPACT 原论文预定义 benchmark；该协议用于隔离感知前端 adapter memory 问题，不评估闭环控制。
 \subsubsection*{指标、实现细节与比较方法}
 \label{sec:metrics_and_baselines}
 
@@ -234,7 +232,7 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
 \begin{equation}
     \mathrm{AvgAcc} = \frac{1}{T}\sum_{k=1}^{T} A_{T,k}.
 \end{equation}
-Components 统计测试时实际保存并加载的 LoRA rank-one components。Independent LoRA 在 $L$ 个 blocks 的 Q/V projection 注入 rank-$r$ LoRA 时，$T$ 个任务需要 $T\times L\times 2r$ 个 components；FACADE 只统计推理阶段的 shared+private atoms，训练期 candidate pool 单独报告。遗忘度作为辅助诊断定义为：
+Components 统计为支持所有已学任务而需保存的 LoRA rank-one components。Independent LoRA 在 $L$ 个 blocks 的 Q/V projection 注入 rank-$r$ LoRA 时，$T$ 个任务需要 $T\times L\times 2r$ 个 components；FACADE 只统计推理阶段的 shared+private atoms。遗忘度作为辅助诊断定义为：
 \begin{equation}
     \mathrm{Forgetting}
     =
@@ -244,12 +242,10 @@ Components 统计测试时实际保存并加载的 LoRA rank-one components。In
     \right).
 \end{equation}
 
-在 task-incremental 评估中，各方法使用任务对应 head 和 task-specific memory，因此 Forgetting 仅用于检查路由是否破坏旧任务性能，核心目标仍是改善 accuracy 与 inference-time adapter memory 的折中。
-
+在 task-incremental 评估中，各方法使用任务对应 head 和 task-specific memory，因此 Forgetting 仅用于检查路由是否破坏旧任务性能，核心目标是改善 accuracy 与 inference-time adapter footprint 的折中。
 Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009imagenet} 并全程冻结；LoRA 注入每个 Transformer block 的 attention Q/V projection，默认 rank $r=4$、$\alpha=8$。所有任务训练 3 epochs，AdamW~\cite{loshchilov2019decoupled} 学习率 $10^{-3}$，weight decay 0.01，batch size 8。FACADE 默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$，probe buffer 容量 200，每任务采样 20 个样本更新 buffer。主结果报告 seeds 0/1/2 的均值与标准差。
 
-比较方法包括 Linear Probe、Independent LoRA~\cite{hu2022lora}、DualLoRA~\cite{chen2024duallora}、InfLoRA~\cite{liang2024inflora} 和 FACADE。Linear Probe 与 Independent LoRA 分别提供无 adapter 与 per-task adapter 参照；DualLoRA 是 adapter-level shared/private baseline，用于隔离“完整 adapter 级共享”和 FACADE 的 component-level routing 差异；InfLoRA 是低秩持续适配 baseline。主表只比较可在同一 task-specific LoRA footprint 口径下复现和统计的 baselines。
-
+比较方法包括 Linear Probe、Independent LoRA~\cite{hu2022lora}、DualLoRA~\cite{chen2024duallora}、InfLoRA~\cite{liang2024inflora} 和 FACADE。Linear Probe 与 Independent LoRA 分别提供无 adapter 与 per-task adapter 参照；DualLoRA 是 adapter-level shared/private baseline，用于隔离“完整 adapter 级共享”和 FACADE 的 component-level routing 差异；InfLoRA 是低秩持续适配 baseline。除方法自身要求的额外模块外，LoRA-based 方法共享 backbone、训练轮数、rank 和注入位置。
 \subsection{主结果：感知精度与推理期组件数}
 \label{sec:main_results}
 
@@ -276,8 +272,7 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
     \label{fig:deployment_footprint_cn}
 \end{figure}
 
-图~\ref{fig:deployment_footprint_cn} 给出更强压缩的端侧工作点 FACADE-Mem（$\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$）。这里的 FP16 inference adapter memory 指部署推理时加载的 shared/private LoRA 权重。与默认保精度点不同，FACADE-Mem 以一定精度下降换取更小 memory：各序列的推理 components 压缩到 Independent LoRA 的约 $0.28$--$0.31$，两个具身协议的 FP16 inference adapter memory 从 2.95 MB 降至约 0.90 和 0.88 MB。
-
+图~\ref{fig:deployment_footprint_cn} 给出更强压缩的端侧工作点 FACADE-Mem（$\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$），通过降低 candidate confirmation 阈值鼓励候选快速晋升，同时保留较高 shared matching 阈值以减少后续误配。这里的 FP16 inference adapter memory 指部署推理时加载的 shared/private LoRA 权重。与默认保精度点不同，FACADE-Mem 以一定精度下降换取更小 memory：各序列的推理 components 压缩到 Independent LoRA 的约 $0.28$--$0.31$，两个具身协议的 FP16 inference adapter memory 从 2.95 MB 降至约 0.90 和 0.88 MB。
 长期任务流中，shared atoms 可被后续任务反复路由，因此新增任务的边际 adapter 开销可能随可复用视觉模式的积累而下降；这一趋势已体现在默认 FACADE 的 ImageNet-R 20T/40T ratio 从 0.900 降至 0.803。表~\ref{tab:deployment_projection_cn} 不外推这一递减趋势，而仅用固定 FACADE-Mem ratio $\rho=0.30$ 将实测工作点转换为 FP16 inference adapter memory；若更长任务流中复用继续累积，该估算对 memory saving 是保守的。
 
 \begin{table}[htbp]
@@ -304,7 +299,7 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
 & $10^6$ & 20.00 TB & 6.00 TB & 14.00 TB \\
 \bottomrule
 \end{tabular*}
-\tabnote{仅计 FP16 LoRA adapter weights；FACADE-Mem 固定取 $\rho=0.30$，不外推长序列递减趋势。}
+\tabnote{$N$ 表示需保存的任务 adapter 实例数；仅计 FP16 LoRA adapter weights；FACADE-Mem 固定取 $\rho=0.30$，不外推长序列递减趋势。}
 \end{table}
 
 若计入训练期 CandidatePool，FACADE 的 total component ratio 在 CIFAR-100 20T、ImageNet-R 20T/40T 上为 1.597/1.722/1.147；因此若目标转向全生命周期总存储，还需引入 candidate aging、top-$k$ retention 或周期性 merging。
@@ -312,8 +307,7 @@ Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009i
 \subsection{消融与机制诊断}
 \label{sec:threshold_sensitivity}
 
-阈值控制 FACADE 的 reuse aggressiveness：较低阈值带来更低 memory ratio 但增加错误共享风险；较高 $\tau_{\mathrm{cand}}$ 则使方法退化到接近 all-private storage。默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ 是面向部署存储的折中点，FACADE-Mem 使用 $\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$ 对应更强的端侧压缩设置。
-
+阈值控制 FACADE 的 reuse aggressiveness：较低阈值带来更低 memory ratio 但增加错误共享风险；较高 $\tau_{\mathrm{cand}}$ 则使方法退化到接近 all-private storage。默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ 是保精度折中点，FACADE-Mem 通过 $\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$ 提供更强压缩工作点。
 各序列中均观察到 candidate-to-shared promotion 与 shared alignment。ImageNet-R 40T 中 FACADE 发现 343 个 shared atoms，并产生 360 次 promotion 和 1466 次 alignment；Embodied-Ego 10T 中也产生约 39 个 shared atoms。这说明 shared atoms 由跨任务重复功能响应触发，而非预设静态容量或固定压缩比例。表~\ref{tab:ablation_cn} 进一步在目标具身协议上验证机制边界。
 
 \begin{table}[htbp]
@@ -340,11 +334,12 @@ Random matching & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $75
 \tabnote{Comp. 为推理阶段 shared+private components；Ratio 相对 960 个 all-private components 计算。}
 \end{table}
 
-Full FACADE 在几乎保持 all-private 精度的同时将推理 component ratio 降至 0.922；关闭 candidate promotion 或改用 parameter matching 均退化为 all-private 高存储点。Random matching 虽将 ratio 压到 0.211，但准确率明显下降，说明 FACADE 的收益来自功能响应对齐，而不是任意共享。
-
+Full FACADE 在几乎保持 all-private 精度的同时将推理 component ratio 降至 0.922；关闭 candidate promotion 或改用 parameter matching 均退化为 all-private 高存储点，说明裸参数相似性不足以捕捉 LoRA component 的功能等价性。Random matching 虽将 ratio 压到 0.211，但准确率明显下降，说明 FACADE 的收益来自功能响应对齐，而不是任意共享。
+Full FACADE 在几乎保持 all-private 精度的同时将推理 component ratio 降至 0.922；关闭 candidate promotion 或改用 parameter matching 均退化为 all-private 高存储点，说明裸参数相似性不足以捕捉功能等价性。Random matching 虽将 ratio 压到 0.211，但准确率明显下降，说明收益来自功能响应对齐而非任意共享。
 \section{结论与展望}
 
-本文表明，在冻结视觉 backbone 的持续适配中，LoRA 更新不必以完整 adapter 为最小保存单元。FACADE 通过统一 probe buffer 比较 rank-one components 的残差响应，将跨任务重复的适配功能转化为可路由 shared atoms，在接近 per-task LoRA 精度的同时降低推理期 adapter footprint。当前方法仍依赖 task ID 路由，实验也主要覆盖第一视角感知分类而非闭环控制；未来将研究 task-agnostic routing、candidate cache 压缩以及导航/操作场景中的在线适配。
+本文表明，在冻结视觉 backbone 的持续适配中，LoRA 更新不必以完整 adapter 为最小保存单元。FACADE 通过统一 probe buffer 比较 rank-one components 的残差响应，将跨任务重复的适配功能转化为可路由 shared atoms，在接近 per-task LoRA 精度的同时降低推理期 adapter footprint。
+本文表明，在冻结视觉 backbone 的持续适配中，LoRA 更新不必以完整 adapter 为最小保存单元。FACADE 通过统一 probe buffer 比较 rank-one components 的残差响应，将跨任务重复的适配功能转化为可路由 shared atoms，在接近 per-task LoRA 精度的同时降低推理期 adapter footprint。\paragraph*{局限性。}当前方法依赖 task ID，主要评估第一视角感知分类而非闭环控制，且训练期仍需 candidate cache；未来将研究 task-agnostic routing、candidate aging/merging 与导航/操作场景中的在线适配。
 
 % \balance  % 需要 balance 包（未安装）；注释掉以保持可编译
 \begin{thebibliography}{99}
