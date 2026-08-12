@@ -53,11 +53,11 @@ Corresponding author: zxycs@zqu.edu.cn}}
 
 参数高效微调为上述需求提供了现实路径：冻结预训练 backbone，仅训练轻量 adapter 模块即可适应新任务~\cite{houlsby2019parameter,hu2022lora}。然而，在 task-incremental 具身感知部署中，为每个新任务保存独立 LoRA adapter 会使推理期 adapter footprint 随任务数线性增长。以 ViT-B/16 在 12 层 Q/V projection 注入 rank-4 LoRA 为例，每个任务新增 96 个 rank components；当智能体长期经历数十或上百个任务时，累积 adapters 会成为端侧部署瓶颈。因此，本文关注的问题是：\emph{如何在保持接近 per-task adapter 感知能力的同时，减少长期具身感知系统在推理阶段实际需要加载的 adapter components？}
 
-现有持续学习和 PEFT 方法包括 shared-private adapter 分解、低秩子空间约束（如 InfLoRA~\cite{liang2024inflora}）以及 prompt-based 复用策略（如 L2P~\cite{wang2022learning}），但它们通常将 prompt、adapter 或子空间作为任务级整体进行共享决策。第一视角具身感知任务却常包含更细粒度的视觉适配冗余，例如手-物交互区域、局部边缘、运动方向和空间关系。若把完整 adapter 作为不可分割的共享单元，就难以判断同一 adapter 内部哪些更新可跨任务复用、哪些应保留为任务私有特征。
+现有持续学习和 PEFT 方法包括 shared-private adapter 分解、低秩子空间约束（如 InfLoRA~\cite{liang2024inflora}）以及 prompt-based 复用策略（如 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt}），但它们通常将 prompt、adapter 或子空间作为任务级整体进行共享决策。第一视角具身感知任务却常包含更细粒度的视觉适配冗余，例如手-物交互区域、局部边缘、运动方向和空间关系。若把完整 adapter 作为不可分割的共享单元，就难以判断同一 adapter 内部哪些更新可跨任务复用、哪些应保留为任务私有特征。
 
 本文提出 \textbf{FACADE}（Functional Alignment-based Continual Adaptive DEcomposition），一种面向长期端侧感知部署的 LoRA 功能原子复用框架。FACADE 将 LoRA adapter 分解为 rank-one functional atoms，并在统一 FIFO probe buffer 上比较其 residual-response signatures，使跨任务复用由 component 对感知特征的实际功能效应决定，而非依赖裸参数相似性。基于这些 signatures，FACADE 通过 shared、candidate 和 private 三池机制区分已确认可复用、待确认和任务私有 atoms；candidate-confirmed promotion 要求候选 atom 在后续任务中再次出现相似功能响应后才晋升为 shared atom。部署推理时，FACADE 仅加载任务路由选中的 shared atoms 与必要 private atoms，使主指标直接对应端侧 inference-time adapter footprint。本文聚焦具身系统中首先承受环境变化的视觉适配层，而不直接优化导航、操作或闭环控制策略。
 
-我们在冻结 ViT-B/16 的 task-incremental continual adaptation 协议下评估 FACADE，覆盖三个标准视觉序列和两个基于 IMPACT v1.1 ego-view videos 构造的第一视角具身感知序列。实验集中检验长期第一视角任务流中是否存在可被端侧复用的 visual adaptation atoms。
+我们在冻结 ViT-B/16 的 task-incremental continual adaptation 协议下评估 FACADE，覆盖三个标准视觉序列和两个基于 IMPACT ego-view videos~\cite{wen2026impact} 自定义构造的第一视角具身感知序列。实验集中检验长期第一视角任务流中是否存在可被端侧复用的 visual adaptation atoms。
 
 \subsection*{本文贡献}
 
@@ -82,7 +82,7 @@ Corresponding author: zxycs@zqu.edu.cn}}
 
 \subsection*{面向持续学习的参数高效适配}
 
-参数高效微调通过在冻结 backbone 上注入少量可训练参数实现任务适配，代表方法包括 adapter 模块~\cite{houlsby2019parameter}、prompt tuning~\cite{lester2021power} 和 LoRA~\cite{hu2022lora}。持续 PEFT 方法如 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt}、InfLoRA~\cite{liang2024inflora} 和 AdapterFusion~\cite{pfeiffer2021adapterfusion} 分别从 prompt 选择、低秩子空间约束或 adapter 级融合建模跨任务关系，但共享粒度通常停留在 prompt、adapter 或子空间级别。第一视角具身感知中的手-物交互、局部边缘和空间关系等冗余更细，因此需要可直接核算部署 footprint 的 component-level 复用单元。
+参数高效微调通过在冻结 backbone 上注入少量可训练参数实现任务适配，代表方法包括 adapter 模块~\cite{houlsby2019parameter}、prompt tuning~\cite{lester2021power} 和 LoRA~\cite{hu2022lora}。持续 PEFT 方法如 L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt} 和 InfLoRA~\cite{liang2024inflora} 分别从 prompt 选择或低秩子空间约束建模跨任务关系；adapter 组合/融合方法如 AdapterFusion~\cite{pfeiffer2021adapterfusion} 则从多任务迁移角度复用 adapter 表示。总体而言，这些方法的共享粒度通常停留在 prompt、adapter 或子空间级别。第一视角具身感知中的手-物交互、局部边缘和空间关系等冗余更细，因此需要可直接核算部署 footprint 的 component-level 复用单元。
 
 \subsection*{细粒度跨任务知识复用}
 
@@ -222,10 +222,10 @@ FACADE 在每个注入位置 $g$ 维护 shared pool $\mathcal{S}_g$、candidate 
 \bottomrule
 \end{tabular*}
 }
-\tabnote{Embodied-Ego 与 Embodied-Ego-B 由 IMPACT v1.1 ego-view videos 构造，且动作类别无重叠。Components 为推理阶段 shared+private rank components；Ratio 相对 rank-4 Independent LoRA 计算。}
+\tabnote{Embodied-Ego 与 Embodied-Ego-B 是本文基于 IMPACT ego-view videos 自定义构造的低样本协议，且动作类别无重叠。Components 为推理阶段 shared+private rank components；Ratio 相对 rank-4 Independent LoRA 计算。}
 \end{table*}
 
-我们在 task-incremental continual adaptation 设置下评估 FACADE：任务按序到达，评估时使用对应任务的分类头与 task-specific adapter memory，使比较聚焦于感知性能与推理期 adapter footprint 的折中。标准视觉序列包括 Split CIFAR-100~\cite{krizhevsky2009learning} 20T（每任务 5 类）和 Split ImageNet-R~\cite{hendrycks2021many} 20T/40T（每任务 10/5 类），用于检验不同长度任务流中的 adapter 复用。第一视角具身序列由 IMPACT v1.1 ego-view videos~\cite{wen2026impact} 构造：\textbf{Embodied-Ego 10T} 使用 50 个 action classes、每任务 5 类、每类 20/20 张训练/测试帧；\textbf{Embodied-Ego-B 10T} 使用无重叠 classes 51--100，每类 18/18 张训练/测试帧。所有方法共享相同任务划分、采样清单和样本预算。
+我们在 task-incremental continual adaptation 设置下评估 FACADE：任务按序到达，评估时使用对应任务的分类头与 task-specific adapter memory，使比较聚焦于感知性能与推理期 adapter footprint 的折中。标准视觉序列包括 Split CIFAR-100~\cite{krizhevsky2009learning} 20T（每任务 5 类）和 Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T（每任务 10/5 类），用于检验不同长度任务流中的 adapter 复用。第一视角具身序列由本文基于 IMPACT ego-view videos~\cite{wen2026impact} 自定义构造：\textbf{Embodied-Ego 10T} 使用 50 个 action classes、每任务 5 类、每类 20/20 张训练/测试帧；\textbf{Embodied-Ego-B 10T} 使用无重叠 classes 51--100，每类 18/18 张训练/测试帧。上述类别划分、任务划分与采样清单均由本文固定，不是 IMPACT 原论文预定义的 benchmark；所有方法共享相同样本预算。
 
 \subsubsection*{指标、实现细节与比较方法}
 \label{sec:metrics_and_baselines}
@@ -248,7 +248,7 @@ Components 统计测试时实际保存并加载的 LoRA rank-one components。In
 
 Backbone 采用 ImageNet 预训练 ViT-B/16~\cite{dosovitskiy2021image,deng2009imagenet} 并全程冻结；LoRA 注入每个 Transformer block 的 attention Q/V projection，默认 rank $r=4$、$\alpha=8$。所有任务训练 3 epochs，AdamW~\cite{loshchilov2019decoupled} 学习率 $10^{-3}$，weight decay 0.01，batch size 8。FACADE 默认 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$，probe buffer 容量 200，每任务采样 20 个样本更新 buffer。主结果报告 seeds 0/1/2 的均值与标准差。
 
-比较方法包括 Linear Probe、Independent LoRA~\cite{hu2022lora}、DualLoRA、InfLoRA~\cite{liang2024inflora} 和 FACADE。Linear Probe 与 Independent LoRA 分别提供无 adapter 与 per-task adapter 参照；DualLoRA 是 adapter-level shared/private baseline；InfLoRA 是低秩持续适配 baseline。主表只比较可在同一 task-specific LoRA footprint 口径下复现和统计的 baselines。
+比较方法包括 Linear Probe、Independent LoRA~\cite{hu2022lora}、DualLoRA、InfLoRA~\cite{liang2024inflora} 和 FACADE。Linear Probe 与 Independent LoRA 分别提供无 adapter 与 per-task adapter 参照；DualLoRA 是本文实现的 adapter-level shared/private baseline，用于隔离“完整 adapter 级共享”和 FACADE 的 component-level routing 差异；InfLoRA 是低秩持续适配 baseline。主表只比较可在同一 task-specific LoRA footprint 口径下复现和统计的 baselines。
 
 \subsection{主结果：感知精度与推理期组件数}
 \label{sec:main_results}
