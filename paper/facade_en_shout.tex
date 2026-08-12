@@ -17,7 +17,7 @@
 
 \begin{document}
 
-\title{FACADE: Functional Atom Reuse for Long-Term Embodied Edge Perception}
+\title{FACADE: Functional Atom Reuse for Long-Term Egocentric Edge Visual Adaptation}
 \author{\IEEEauthorblockN{Xiangyuan Zhu\IEEEauthorrefmark{1},
 Yulong Chen\IEEEauthorrefmark{1},
 Kangquan Liu\IEEEauthorrefmark{1},
@@ -29,25 +29,25 @@ Corresponding author: zxycs@zqu.edu.cn}}
 \maketitle
 
 \begin{abstract}
-Long-term embodied perception on edge devices requires continual adaptation of egocentric visual models, yet storing an independent LoRA adapter for every task makes the inference-time footprint grow linearly. This paper presents FACADE, Functional Alignment-based Continual Adaptive DEcomposition, which models LoRA rank-one components as routable functional atoms and discovers reusable atoms across tasks through residual-response signatures on a unified probe buffer. On five task-incremental sequences with a frozen ViT-B/16 backbone, FACADE approaches Independent LoRA accuracy while reducing inference components; on ImageNet-R 40T, its component ratio is 0.803, and FACADE-Mem further reduces the ratio to about 0.28 to 0.31. These results show that rank-component-level functional alignment can exploit adaptation redundancy in egocentric task streams and provide a tunable memory-accuracy trade-off for continual visual adaptation on edge devices.
+Long-term egocentric visual models on edge devices must continually adapt to new scenes and categories, yet storing an independent LoRA adapter for every task makes the inference-time footprint grow linearly. This paper presents FACADE (Functional Alignment-based Continual Adaptive DEcomposition), which models LoRA rank-one components as routable functional atoms and discovers reusable atoms through residual-response signatures on a unified probe buffer. On five task-incremental sequences with a frozen ViT-B/16 backbone, FACADE stays close to Independent LoRA while reducing inference components. On ImageNet-R 40T, it achieves 81.02\% Avg Acc with a 0.803 component ratio, compared with 81.44\% for Independent LoRA. A stronger compression setting, FACADE-Mem, further reduces the ratio to about 0.28--0.31. These results suggest that probe-level functional responses expose LoRA adaptation redundancy in egocentric task streams, enabling a tunable memory--accuracy trade-off for continual edge visual adaptation.
 \end{abstract}
 
 \begin{IEEEkeywords}
-embodied intelligence, egocentric perception, continual adaptation, parameter-efficient fine-tuning, LoRA, functional alignment, inference memory, rank component
+egocentric vision, continual adaptation, PEFT, LoRA, inference-time footprint, rank components
 \end{IEEEkeywords}
 
 \section{Introduction}
 \label{sec:introduction}
 
-Long-running embodied agents must continually update egocentric visual perception under non-stationary environments. Robots, wearables, and mobile devices repeatedly encounter new scenes, objects, action combinations, and viewpoints; these changes first affect the perception front-end and do not necessarily require a new closed-loop control policy. Because such systems are often deployed on edge devices, continual adaptation must preserve perceptual accuracy while controlling the additional storage accumulated over tasks.
+Long-running embodied agents and mobile devices repeatedly encounter new scenes, objects, action combinations, and viewpoints. Such changes first affect the egocentric perception front-end and do not necessarily require a new closed-loop control policy. Because these systems are often deployed on edge devices, continual adaptation must preserve perceptual accuracy while controlling the additional storage accumulated over tasks.
 
-Parameter-efficient fine-tuning provides a practical path for this setting: a pretrained backbone can be frozen while lightweight adapter modules are trained for new tasks~\cite{houlsby2019parameter,hu2022lora}. However, in task-incremental embodied perception, storing an independent LoRA adapter for every new task makes the inference-time adapter footprint grow linearly with the number of tasks. For example, injecting rank-4 LoRA into the Q/V projections of all 12 ViT-B/16 blocks adds 96 rank components per task. When an agent experiences tens or hundreds of tasks, the accumulated adapters become a deployment bottleneck. We therefore ask: \emph{how can a long-term embodied perception system reduce the adapter components that must actually be loaded at inference time while retaining accuracy close to per-task adapters?}
+Parameter-efficient fine-tuning provides a practical path for this setting: a pretrained backbone can be frozen while lightweight adapter modules are trained for new tasks~\cite{houlsby2019parameter,hu2022lora}. However, in task-incremental visual adaptation, storing an independent LoRA adapter for every new task makes the inference-time adapter footprint grow linearly. For example, injecting rank-4 LoRA into the Q/V projections of all 12 ViT-B/16 blocks adds 96 rank components per task. When a system experiences tens or hundreds of tasks, the accumulated adapters become an edge-deployment bottleneck. We therefore ask: \emph{how can we reduce the adapter components that must be kept for inference while retaining accuracy close to per-task adapters?}
 
-Existing continual learning and PEFT methods include shared-private adapter decomposition, low-rank subspace constraints such as InfLoRA~\cite{liang2024inflora}, and prompt-based reuse strategies such as L2P~\cite{wang2022learning}. These methods usually make sharing decisions over prompts, full adapters, or subspaces as task-level units. Egocentric embodied perception tasks, however, often contain finer-grained visual adaptation redundancy, such as hand-object interaction regions, local edges, motion directions, and spatial relations. Treating a full adapter as an indivisible sharing unit makes it difficult to determine which internal updates are reusable across tasks and which should remain task-specific.
+Existing continual learning and PEFT methods include shared-private adapter decomposition, low-rank subspace constraints such as InfLoRA~\cite{liang2024inflora}, and prompt-based reuse strategies such as L2P~\cite{wang2022learning} and DualPrompt~\cite{wang2022dualprompt}. Their sharing decisions typically operate at the prompt, adapter, or subspace level. Egocentric task streams, however, often contain finer visual adaptation redundancy, such as hand-object regions, local edges, motion directions, and spatial relations. Treating a full adapter as an indivisible unit makes it difficult to determine which internal updates are reusable and which should remain task-specific.
 
-We propose \textbf{FACADE}, Functional Alignment-based Continual Adaptive DEcomposition, a LoRA functional atom reuse framework for long-term edge perception deployment. FACADE decomposes a LoRA adapter into rank-one functional atoms and compares their residual-response signatures on a unified FIFO probe buffer, so reuse is determined by the actual functional effect of a component on perceptual features rather than by raw parameter similarity. Based on these signatures, FACADE maintains shared, candidate, and private pools to distinguish confirmed reusable atoms, atoms awaiting confirmation, and task-private atoms. Candidate-confirmed promotion requires an atom to show a similar functional response again in a later task before it is promoted to the shared pool. At inference time, FACADE loads only the shared atoms selected by the task route and the necessary private atoms, making the main metric directly correspond to the edge-device inference-time adapter footprint. This paper focuses on the visual adaptation layer that first absorbs environmental changes in embodied systems rather than directly optimizing navigation, manipulation, or closed-loop control policies.
+We propose \textbf{FACADE} (Functional Alignment-based Continual Adaptive DEcomposition), a LoRA functional atom reuse framework for long-term edge visual adaptation. FACADE decomposes each LoRA adapter into rank-one functional atoms and compares residual-response signatures on a unified FIFO probe buffer, so reuse is determined by the component response rather than raw parameter similarity. Based on these signatures, FACADE maintains shared, candidate, and private pools to distinguish confirmed reusable atoms, atoms awaiting confirmation, and task-private atoms. Candidate-confirmed promotion requires a candidate atom to show a similar response again in a later task before it is promoted to the shared pool. At deployment, FACADE loads only routed shared atoms and necessary private atoms, so the main metric directly measures the inference-time adapter footprint. We focus on front-end visual adaptation rather than navigation, manipulation, or closed-loop control.
 
-We evaluate FACADE under a task-incremental continual adaptation protocol with a frozen ViT-B/16 backbone, covering three standard visual sequences and two egocentric embodied perception sequences constructed from the egocentric stream of IMPACT. The experiments test whether long-term egocentric task streams contain visual adaptation atoms that can be reused for edge deployment.
+We evaluate FACADE under a task-incremental continual adaptation protocol with a frozen ViT-B/16 backbone, covering three standard visual sequences and two egocentric perception sequences constructed from IMPACT~\cite{wen2026impact} ego-view frames. The experiments test whether long-term egocentric task streams contain visual adaptation atoms that can be reused for edge deployment.
 
 \subsection*{Contributions}
 
@@ -55,11 +55,11 @@ The main contributions are as follows:
 
 \begin{enumerate}
 
-    \item \textbf{Deployment-oriented formulation}. We formulate PEFT adaptation in long-term egocentric embodied perception as an inference-time adapter footprint management problem.
+    \item \textbf{Deployment-oriented formulation}. We formulate long-term egocentric visual PEFT adaptation as an inference-time adapter footprint management problem.
 
-    \item \textbf{Functional atom reuse mechanism}. We model LoRA rank-one components as routable functional atoms and discover reusable atoms across tasks through probe residual-response signatures.
+    \item \textbf{Functional atom reuse mechanism}. We model LoRA rank-one components as routable functional atoms and discover reusable atoms through probe residual-response signatures rather than parameter similarity.
 
-    \item \textbf{Tunable deployment trade-off}. Experiments on five task-incremental sequences show that FACADE approaches Independent LoRA accuracy while reducing inference components, and FACADE-Mem further reduces the ratio to about $0.28$--$0.31$.
+    \item \textbf{Tunable deployment trade-off}. Experiments on five task-incremental sequences show that FACADE can reduce inference components while staying close to Independent LoRA, and FACADE-Mem further reduces the ratio to about $0.28$--$0.31$.
 
 \end{enumerate}
 
@@ -68,20 +68,20 @@ The main contributions are as follows:
 
 \subsection*{Deployment Bottlenecks in Continual Learning and Embodied Perception}
 
-Embodied intelligent systems typically need to maintain a persistent link among egocentric vision, interactive actions, and spatial environments. Egocentric datasets such as Ego4D~\cite{grauman2022ego4d} and embodied environments such as Habitat~\cite{savva2019habitat} show that the long-term perception front-end is a key foundation for perception-action systems. Continual learning studies knowledge acquisition and interference mitigation over non-stationary task streams~\cite{wang2024comprehensive}. In embodied perception settings where pretrained visual backbones are already widely available, a common deployment requirement is to freeze the backbone and perform lightweight continual adaptation. The bottleneck then shifts from forgetting alone to the edge-device inference footprint: if a rank-4 LoRA adapter is stored independently for every task, the number of adapter components grows linearly with the task count.
+Embodied intelligent systems need to maintain links among egocentric vision, interactive actions, and spatial environments. Egocentric datasets such as Ego4D~\cite{grauman2022ego4d} and embodied environments such as Habitat~\cite{savva2019habitat} show that the perception front-end is a key foundation for perception-action systems. Continual learning studies knowledge acquisition and interference mitigation over non-stationary task streams~\cite{wang2024comprehensive}. With pretrained visual backbones widely available, a common deployment requirement is to freeze the backbone and perform lightweight continual adaptation. The bottleneck then shifts from forgetting alone to edge-device inference footprint: independently storing a rank-4 LoRA adapter for every task makes the number of adapter components grow linearly.
 
 \subsection*{Parameter-Efficient Adaptation for Continual Learning}
 
-Parameter-efficient fine-tuning adapts tasks by injecting a small number of trainable parameters into a frozen backbone. Representative methods include adapter modules~\cite{houlsby2019parameter}, prompt tuning~\cite{lester2021power}, and LoRA~\cite{hu2022lora}. Continual PEFT methods such as L2P~\cite{wang2022learning}, DualPrompt~\cite{wang2022dualprompt}, and InfLoRA~\cite{liang2024inflora} model cross-task relations through prompt selection or low-rank subspace constraints, while adapter-composition methods such as AdapterFusion~\cite{pfeiffer2021adapterfusion} fuse task adapters for transfer learning. Their sharing granularity usually remains at the prompt, adapter, or subspace level. The redundancy in egocentric embodied perception, including hand-object interactions, local edges, and spatial relations, is finer grained, motivating component-level reuse units whose deployment footprint can be directly accounted for.
+Parameter-efficient fine-tuning adapts tasks by injecting a small number of trainable parameters into a frozen backbone. Representative methods include adapter modules~\cite{houlsby2019parameter}, prompt tuning~\cite{lester2021power}, and LoRA~\cite{hu2022lora}. Continual PEFT methods such as L2P~\cite{wang2022learning}, DualPrompt~\cite{wang2022dualprompt}, and InfLoRA~\cite{liang2024inflora} model cross-task relations through prompt selection or low-rank subspace constraints, while AdapterFusion~\cite{pfeiffer2021adapterfusion} and related adapter-composition methods reuse adapter representations for transfer learning. Their sharing granularity usually remains at the prompt, adapter, or subspace level. Egocentric visual redundancy, including hand-object interactions, local edges, and spatial relations, is often finer grained, motivating component-level reuse units whose deployment footprint can be directly accounted for.
 
 \subsection*{Fine-Grained Cross-Task Knowledge Reuse}
 
-Recent work has also begun to explore fine-grained reuse in low-rank updates. MoRAM~\cite{moram2025} treats rank-1 adapters as incrementally expandable memory experts, while LiteLoRA~\cite{litelora2026} learns reusable low-rank representations from adapter redundancy in continual fine-tuning. These studies suggest that rank components or low-rank substructures are promising reuse units. FACADE further targets inference-time LoRA component footprint in frozen ViT-B/16 egocentric task streams and defines reuse by functional responses on unified probe activations rather than by raw parameter similarity.
+Recent work has also explored fine-grained reuse in low-rank updates. MoRAM~\cite{moram2025} treats rank-1 adapters as incrementally expandable memory experts, while LiteLoRA~\cite{litelora2026} learns reusable low-rank representations from adapter redundancy in continual fine-tuning. In contrast, FACADE introduces no additional routing network or gating objective. It performs post-hoc matching of residual responses on unified probe activations, and targets a directly countable inference-time LoRA component footprint rather than forgetting suppression alone.
 
 \begin{figure*}[tp]
     \centering
     \includegraphics[width=0.95\textwidth]{facade_flow.png}%
-    \caption{FACADE pipeline: training a temporary LoRA, decomposing rank-one functional atoms, and building shared/private routes through probe-response matching.}
+    \caption{FACADE pipeline: train a temporary LoRA, decompose it into rank-one atoms, and match residual-response signatures on a unified probe buffer to build shared/private routes.}
     \label{fig:facade_flow}
 \end{figure*}
 
@@ -90,7 +90,7 @@ Recent work has also begun to explore fine-grained reuse in low-rank updates. Mo
 
 \subsection{Problem Setup and Functional Atoms}
 
-Fig.~\ref{fig:facade_flow} illustrates the overall pipeline of FACADE, Functional Alignment-based Continual Adaptive DEcomposition. For each new task, FACADE first trains a temporary LoRA, decomposes it into rank-one functional atoms, and computes residual-response signatures on a unified probe buffer. New atoms are then matched to shared atoms, placed into the candidate pool for confirmation, or retained as task-private atoms. At inference time, only the shared/private atoms selected by the task route are loaded.
+Fig.~\ref{fig:facade_flow} illustrates FACADE. For each new task, FACADE trains a temporary LoRA, decomposes it into rank-one functional atoms, and computes residual-response signatures on a unified probe buffer. New atoms are matched to shared atoms, placed into the candidate pool for later confirmation, or retained as task-private atoms. At inference, only route-selected shared/private atoms are used.
 
 For each injection location $g$, FACADE maintains a shared pool $\mathcal{S}_g$, a candidate pool $\mathcal{C}_g$, a task-private pool $\mathcal{P}_{t,g}$, and a task route $\mathcal{R}_{t,g}\subseteq\mathcal{S}_g$. The shared pool stores atoms that have been confirmed reusable, the candidate pool temporarily stores atoms awaiting confirmation, and the private pool stores task-specific atoms.
 
@@ -105,7 +105,7 @@ Let $\mathcal{G}$ denote all LoRA injection locations. In this paper, $g\in\math
     \quad s=\frac{\alpha}{r}.
 \end{aligned}
 \end{equation}
-Here $b_{t,g,i}$ is the $i$-th column of $B_{t,g}$, and $a_{t,g,i}^{\top}$ is the $i$-th row of $A_{t,g}$. Each $c_{t,g,i}$ is a rank-one residual operator that can be executed independently within a fixed injection location and can be stored, reused, or routed separately. We use it as an operational functional atom and compare functional similarity only within the same injection location and on unified probe activations.
+Here $b_{t,g,i}$ is the $i$-th column of $B_{t,g}$, and $a_{t,g,i}^{\top}$ is the $i$-th row of $A_{t,g}$. Each $c_{t,g,i}$ is an independently executable rank-one residual operator within a fixed injection location; it can be stored, reused, or routed separately. We treat it as an operational functional atom, without assuming that the factor-wise rank-one representation of LoRA is mathematically unique.
 
 \subsection{Probe-Based Functional Response Signatures}
 
@@ -137,11 +137,11 @@ Given the components extracted from a new task, FACADE sequentially performs sha
     =
     \cos\left(\phi_t(u;g),\phi_t(v;g)\right).
 \end{equation}
-If a new component $c_{t,g,i}$ matches a shared atom in $\mathcal{S}_g$ with similarity at least $\tau_{\mathrm{sh}}$, FACADE directly adds that shared atom to the task route and does not store the current component. Otherwise, FACADE queries $\mathcal{C}_g$. If the best candidate similarity is at least $\tau_{\mathrm{cand}}$, the candidate is promoted to the shared pool, and both the source task and the current task are routed to it. If both matches fail, the current component is inserted into both $\mathcal{P}_{t,g}$ and $\mathcal{C}_g$. This candidate-confirmed promotion requires shared atoms to be confirmed by repeated cross-task functional responses, reducing the risk of erroneous sharing caused by incidental matches from a single task.
+If a new component $c_{t,g,i}$ matches a shared atom in $\mathcal{S}_g$ with similarity at least $\tau_{\mathrm{sh}}$, FACADE directly adds that shared atom to the task route and does not store the current component. Otherwise, it queries $\mathcal{C}_g$. If the best candidate similarity is at least $\tau_{\mathrm{cand}}$, the candidate is promoted to the shared pool and both the source task and the current task are routed to it. After promotion, the corresponding private atom of the source task is replaced by the shared atom in inference accounting, avoiding double counting. If both matches fail, the current component is inserted into both $\mathcal{P}_{t,g}$ and $\mathcal{C}_g$. Candidate-confirmed promotion requires repeated cross-task functional responses, reducing single-task incidental sharing.
 
 \subsection{Inference Routing and Storage Accounting}
 
-When deploying task $t$, FACADE loads only the shared atoms in $\mathcal{R}_{t,g}$ and the retained private atoms in $\mathcal{P}_{t,g}$ at each injection location $g$; the candidate pool does not participate in inference. Therefore, the inference-stage component memory reported in this paper is
+When deploying task $t$, FACADE uses only the shared atoms in $\mathcal{R}_{t,g}$ and the retained private atoms in $\mathcal{P}_{t,g}$ at each injection location $g$; the candidate pool is a training-stage cache and is not used for inference. The reported Components measure the inference-time adapter library footprint needed to support all learned tasks, rather than the atoms activated by a single input, and are computed as
 \begin{equation}
     \sum_{g\in\mathcal{G}}|\mathcal{S}_g|
     +
@@ -149,15 +149,15 @@ When deploying task $t$, FACADE loads only the shared atoms in $\mathcal{R}_{t,g
 \end{equation}
 
 \paragraph*{Procedure.}
-For each arriving task, FACADE freezes the backbone, trains a temporary LoRA and a task head, and collects activations at each injection location using the updated probe buffer. It then decomposes the temporary LoRA into rank-one atoms and sequentially matches the shared pool and the candidate pool. A shared match is directly routed, a candidate match is promoted to the shared pool, and a failed match is written into both the private pool and the candidate pool. After training, FACADE stores shared/private pools and task routes; inference loads only the atoms selected by the route.
+For each arriving task, FACADE: (1) freezes the backbone and trains a temporary LoRA with a task head; (2) collects probe activations; (3) decomposes rank-one atoms and computes signatures; (4) matches shared/candidate pools, writing failed matches into private/candidate pools; and (5) stores pools and task routes for inference.
 
 \section{Experiments}
 \label{sec:experiments}
 
-\subsection{Experimental Setup: Long-Term Embodied Perception Adaptation}
+\subsection{Experimental Setup: Long-Term Egocentric Visual Adaptation}
 \label{sec:embodied_protocol}
 
-The experiments evaluate the accuracy-memory trade-off of FACADE on standard visual and egocentric embodied task streams, and use deployment analysis and ablations to test the role of functional matching. Table~\ref{tab:main_results_en_full} reports the default accuracy-preserving operating point.
+The experiments evaluate the accuracy--memory trade-off of FACADE on standard visual and egocentric task streams, and use deployment analysis and ablations to test the role of functional matching. Table~\ref{tab:main_results_en_full} reports the default accuracy-preserving operating point.
 
 \begin{table*}[t]
 \centering
@@ -166,7 +166,7 @@ The experiments evaluate the accuracy-memory trade-off of FACADE on standard vis
 \setlength{\aboverulesep}{3pt}
 \setlength{\belowrulesep}{3pt}
 \renewcommand{\arraystretch}{0.95}
-\caption{Main results under standard visual and egocentric embodied task-incremental settings (mean $\pm$ standard deviation over 3 seeds, unit: \%).}
+\caption{Main results under standard visual and egocentric task-incremental settings (mean $\pm$ standard deviation over 3 seeds, unit: \%).}
 \label{tab:main_results_en_full}
 \resizebox{\textwidth}{!}{%
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccc@{}}
@@ -176,44 +176,44 @@ Dataset & Method & {Avg Acc} & {Components} & {Ratio} \\
 \multirow{5}{*}{CIFAR-100 20T}
 & Linear Probe & $92.97\pm0.55$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $94.60\pm0.79$ & $1920\pm0$ & $1.000\pm0.000$ \\
-& Shared/Private LoRA (ours) & $90.62\pm0.98$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& DualLoRA & $90.62\pm0.98$ & $2016\pm0$ & $1.050\pm0.000$ \\
 & InfLoRA & $94.30\pm1.00$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $94.68\pm1.01$ & $1753\pm18$ & $0.913\pm0.009$ \\
 \midrule
 \multirow{5}{*}{ImageNet-R 20T}
 & Linear Probe & $69.32\pm0.22$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $78.80\pm0.37$ & $1920\pm0$ & $1.000\pm0.000$ \\
-& Shared/Private LoRA (ours) & $74.56\pm0.75$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& DualLoRA & $74.56\pm0.75$ & $2016\pm0$ & $1.050\pm0.000$ \\
 & InfLoRA & $79.75\pm0.84$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $78.58\pm0.60$ & $1729\pm3$ & $0.900\pm0.002$ \\
 \midrule
 \multirow{5}{*}{ImageNet-R 40T}
 & Linear Probe & $75.09\pm0.66$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $81.44\pm0.84$ & $3840\pm0$ & $1.000\pm0.000$ \\
-& Shared/Private LoRA (ours) & $78.19\pm0.98$ & $3936\pm0$ & $1.025\pm0.000$ \\
+& DualLoRA & $78.19\pm0.98$ & $3936\pm0$ & $1.025\pm0.000$ \\
 & InfLoRA & $82.73\pm1.15$ & $3840\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $81.02\pm0.28$ & $3085\pm47$ & $0.803\pm0.012$ \\
 \midrule
 \multirow{5}{*}{Embodied-Ego 10T}
 & Linear Probe & $33.80\pm1.08$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $35.90\pm1.25$ & $960\pm0$ & $1.000\pm0.000$ \\
-& Shared/Private LoRA (ours) & $34.73\pm1.82$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& DualLoRA & $34.73\pm1.82$ & $1056\pm0$ & $1.100\pm0.000$ \\
 & InfLoRA & $34.90\pm1.57$ & $960\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ \\
 \midrule
 \multirow{5}{*}{Embodied-Ego-B 10T}
 & Linear Probe & $40.59\pm1.79$ & $0\pm0$ & $0.000\pm0.000$ \\
 & Independent LoRA & $44.56\pm1.76$ & $960\pm0$ & $1.000\pm0.000$ \\
-& Shared/Private LoRA (ours) & $39.37\pm4.02$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& DualLoRA & $39.37\pm4.02$ & $1056\pm0$ & $1.100\pm0.000$ \\
 & InfLoRA & $44.19\pm1.96$ & $960\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $44.07\pm3.37$ & $877\pm8$ & $0.913\pm0.008$ \\
 \bottomrule
 \end{tabular*}
 }
-\tabnote{Embodied-Ego and Embodied-Ego-B are our task-stream splits constructed from the egocentric stream of IMPACT and use non-overlapping selected action classes. Components denote shared+private rank components loaded at inference time; Ratio is computed relative to rank-4 Independent LoRA.}
+\tabnote{Embodied-Ego and Embodied-Ego-B are low-shot protocols constructed from IMPACT ego-view frames with non-overlapping action classes. Components are inference-stage shared+private rank components; Ratio is relative to rank-4 Independent LoRA. Task heads are shared by all methods and are not counted.}
 \end{table*}
 
-We evaluate FACADE under task-incremental continual adaptation: tasks arrive sequentially, and evaluation uses the corresponding task head and task-specific adapter memory, so the comparison focuses on the trade-off between perceptual performance and inference-time adapter footprint. The standard visual sequences include Split CIFAR-100 constructed from CIFAR-100~\cite{krizhevsky2009learning} 20T with 5 classes per task and Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T with 10/5 classes per task, testing adapter reuse across task streams of different lengths. For the egocentric embodied sequences, we split the action taxonomy of the egocentric stream of IMPACT~\cite{wen2026impact} into selected non-overlapping task streams: \textbf{Embodied-Ego 10T} uses 50 selected action classes, 5 classes per task, and 20/20 training/test frames per class; \textbf{Embodied-Ego-B 10T} uses non-overlapping selected classes 51--100 with 18/18 training/test frames per class. All methods share the same task splits, sampling manifests, and sample budgets.
+We evaluate FACADE under task-incremental continual adaptation: tasks arrive sequentially, the task ID is available at test time, and evaluation uses the corresponding task head and task-specific adapter memory. We do not evaluate task inference or class-incremental classification. Standard visual sequences include Split CIFAR-100~\cite{krizhevsky2009learning} 20T with 5 classes per task and Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T with 10/5 classes per task. Egocentric sequences are constructed by sampling IMPACT~\cite{wen2026impact} ego-view frames: \textbf{Embodied-Ego 10T} uses 50 action classes, 5 classes per task, and 20/20 training/test frames per class; \textbf{Embodied-Ego-B 10T} uses non-overlapping classes 51--100 with 18/18 frames per class. These splits are fixed by this paper rather than predefined by IMPACT, and isolate front-end adapter memory without evaluating closed-loop control.
 
 \subsubsection*{Metrics, Implementation Details, and Baselines}
 \label{sec:metrics_and_baselines}
@@ -222,7 +222,7 @@ Let $A_{t,k}$ be the accuracy on task $k$ after the model has learned task $t$, 
 \begin{equation}
     \mathrm{AvgAcc} = \frac{1}{T}\sum_{k=1}^{T} A_{T,k}.
 \end{equation}
-Components count the LoRA rank-one components that are actually stored and loaded at test time. When Independent LoRA injects rank-$r$ LoRA into the Q/V projections of $L$ blocks, $T$ tasks require $T\times L\times 2r$ components. FACADE counts only inference-stage shared+private atoms, while the training-stage candidate pool is reported separately. Forgetting is used as an auxiliary diagnostic and is defined as
+Components count the LoRA rank-one components that must be stored to support all learned tasks. When Independent LoRA injects rank-$r$ LoRA into the Q/V projections of $L$ blocks, $T$ tasks require $T\times L\times 2r$ components. FACADE counts only inference-stage shared+private atoms. Forgetting is used as an auxiliary diagnostic and is defined as
 \begin{equation}
     \mathrm{Forgetting}
     =
@@ -232,23 +232,23 @@ Components count the LoRA rank-one components that are actually stored and loade
     \right).
 \end{equation}
 
-In task-incremental evaluation, each method uses the corresponding task head and task-specific memory. Forgetting is therefore used only to check whether routing damages old-task performance; the core objective remains improving the trade-off between accuracy and inference-time adapter memory.
+In task-incremental evaluation, each method uses the corresponding task head and task-specific memory. Forgetting is therefore used only to check whether routing damages old-task performance; the core objective is the accuracy--inference-time adapter footprint trade-off.
 
 The backbone is an ImageNet-pretrained ViT-B/16~\cite{dosovitskiy2021image,deng2009imagenet} and is frozen throughout. LoRA is injected into the attention Q/V projections of each Transformer block with default rank $r=4$ and $\alpha=8$. All tasks are trained for 3 epochs using AdamW~\cite{loshchilov2019decoupled}, learning rate $10^{-3}$, weight decay 0.01, and batch size 8. FACADE uses $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ by default, a probe buffer capacity of 200, and 20 samples per task to update the buffer. Main results report the mean and standard deviation over seeds 0/1/2.
 
-Baselines include Linear Probe, Independent LoRA~\cite{hu2022lora}, Shared/Private LoRA (ours), InfLoRA~\cite{liang2024inflora}, and FACADE. Linear Probe and Independent LoRA provide no-adapter and per-task-adapter references, respectively. Shared/Private LoRA is our adapter-level shared/private LoRA baseline under the same training and component-counting protocol, and InfLoRA is a low-rank continual adaptation baseline. The main table includes only baselines that can be reproduced and counted under the same task-specific LoRA footprint protocol.
+Baselines include Linear Probe, Independent LoRA~\cite{hu2022lora}, DualLoRA~\cite{chen2024duallora}, InfLoRA~\cite{liang2024inflora}, and FACADE. Linear Probe and Independent LoRA provide no-adapter and per-task-adapter references, respectively. DualLoRA is an adapter-level shared/private baseline used to separate full-adapter sharing from FACADE's component-level routing, and InfLoRA is a low-rank continual adaptation baseline. Except for method-specific modules, LoRA-based methods share the backbone, training epochs, rank, and injection locations.
 
 \subsection{Main Results: Perceptual Accuracy and Inference Components}
 \label{sec:main_results}
 
 Table~\ref{tab:main_results_en_full} reports the default accuracy-preserving operating point of FACADE. FACADE is not designed to dominate every single-point accuracy comparison; instead, it aims to reduce inference components while staying close to Independent LoRA. The component ratios over the five sequences are $0.913$, $0.900$, $0.803$, $0.922$, and $0.913$. The long ImageNet-R 40T sequence best illustrates the default reuse benefit: FACADE retains 81.02\% Avg Acc using about 80\% of the components. InfLoRA achieves higher accuracy on some ImageNet-R settings but does not reduce inference components; the two methods address orthogonal goals, namely interference suppression and deployment compression.
 
-On the two target embodied protocols, FACADE maintains accuracy close to Independent LoRA and reduces 960 components to about 885 and 877. Because Embodied-Ego and Embodied-Ego-B use non-overlapping action classes, these results indicate that the egocentric perception backbone contains cross-task adaptation redundancy that can be exploited by component-level routing.
+On the two target egocentric protocols, FACADE maintains accuracy close to Independent LoRA and reduces 960 components to about 885 and 877. Because Embodied-Ego and Embodied-Ego-B use low-shot fine-grained action frames with non-overlapping classes, their absolute accuracies are lower than those on standard visual sequences; the focus is accuracy retention and footprint reduction relative to Independent LoRA under the same protocol.
 
 \subsection{Deployment Memory--Accuracy Analysis}
 \label{sec:embodied_reuse_analysis}
 
-Beyond the component ratio in the main table, FACADE's alignment records show that it indeed discovers shared structure across embodied tasks: on Embodied-Ego 10T, it produces about 39 shared atoms, 41 promotions, and 75 alignments on average. These records come from functional response matching rather than manual semantic labels or a fixed compression ratio.
+Beyond the component ratio in the main table, FACADE's alignment records show that it discovers shared structure across egocentric tasks: on Embodied-Ego 10T, it produces about 39 shared atoms, 41 promotions, and 75 alignments on average. These records come from functional response matching rather than manual semantic labels or a fixed compression ratio.
 
 \begin{figure}[htbp]
     \centering
@@ -264,7 +264,7 @@ Beyond the component ratio in the main table, FACADE's alignment records show th
     \label{fig:deployment_footprint_en}
 \end{figure}
 
-Fig.~\ref{fig:deployment_footprint_en} shows the stronger edge-compression operating point FACADE-Mem with $\tau_{\mathrm{sh}}=0.8$ and $\tau_{\mathrm{cand}}=0.0$. FP16 inference adapter memory refers to the shared/private LoRA weights loaded during deployed inference. Compared with the default accuracy-preserving point, FACADE-Mem trades a moderate accuracy drop for smaller memory: across sequences, inference components are compressed to about $0.28$--$0.31$ of Independent LoRA, and FP16 inference adapter memory on the two embodied protocols decreases from 2.95 MB to about 0.90 and 0.88 MB.
+Fig.~\ref{fig:deployment_footprint_en} shows the stronger edge-compression operating point FACADE-Mem ($\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$), which encourages fast candidate promotion while retaining a stricter shared-matching threshold to reduce later mismatches. FP16 inference adapter memory refers to deployed shared/private LoRA weights. Compared with the default accuracy-preserving point, FACADE-Mem trades accuracy for smaller memory: across sequences, inference components are compressed to about $0.28$--$0.31$ of Independent LoRA, and FP16 inference adapter memory on the two egocentric protocols decreases from 2.95 MB to about 0.90 and 0.88 MB.
 
 In long-term task streams, shared atoms can be repeatedly routed by subsequent tasks, so the marginal adapter cost of new tasks may decrease as reusable visual patterns accumulate. This trend is already reflected by the default FACADE ratio on ImageNet-R 20T/40T, which decreases from 0.900 to 0.803. Table~\ref{tab:deployment_projection_en} does not extrapolate this decreasing trend; it only converts the measured operating point into FP16 inference adapter memory using a fixed FACADE-Mem ratio $\rho=0.30$. If reuse continues to accumulate in longer streams, this estimate is conservative for memory saving.
 
@@ -292,7 +292,7 @@ In long-term task streams, shared atoms can be repeatedly routed by subsequent t
 & $10^6$ & 20.00 TB & 6.00 TB & 14.00 TB \\
 \bottomrule
 \end{tabular*}
-\tabnote{Only FP16 LoRA adapter weights are counted. FACADE-Mem uses a fixed $\rho=0.30$ and does not extrapolate the decreasing trend observed in longer sequences.}
+\tabnote{$N$ denotes the number of task-adapter instances to store. Only FP16 LoRA adapter weights are counted. FACADE-Mem uses a fixed $\rho=0.30$ and does not extrapolate the decreasing trend observed in longer sequences.}
 \end{table}
 
 If the training-stage CandidatePool is included, the total component ratios of FACADE are 1.597, 1.722, and 1.147 on CIFAR-100 20T, ImageNet-R 20T, and ImageNet-R 40T, respectively. Therefore, if the objective shifts to full-lifecycle total storage, additional mechanisms such as candidate aging, top-$k$ retention, or periodic merging are needed.
@@ -300,7 +300,7 @@ If the training-stage CandidatePool is included, the total component ratios of F
 \subsection{Ablation and Mechanism Diagnostics}
 \label{sec:threshold_sensitivity}
 
-The thresholds control the reuse aggressiveness of FACADE. Lower thresholds lead to smaller memory ratios but increase the risk of erroneous sharing, while a higher $\tau_{\mathrm{cand}}$ makes the method degenerate toward all-private storage. The default $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ is a deployment-storage trade-off point, whereas FACADE-Mem uses $\tau_{\mathrm{sh}}=0.8$ and $\tau_{\mathrm{cand}}=0.0$ for stronger edge compression.
+The thresholds control the reuse aggressiveness of FACADE: lower thresholds reduce memory ratios but increase erroneous-sharing risk, while a higher $\tau_{\mathrm{cand}}$ makes the method approach all-private storage. The default $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ is an accuracy-preserving trade-off, and FACADE-Mem uses $\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$ for stronger compression.
 
 Candidate-to-shared promotion and shared alignment are observed across sequences. On ImageNet-R 40T, FACADE discovers 343 shared atoms and produces 360 promotions and 1466 alignments. On Embodied-Ego 10T, it also produces about 39 shared atoms. This indicates that shared atoms are triggered by repeated functional responses across tasks rather than by a preset static capacity or a fixed compression ratio. Table~\ref{tab:ablation_en} further verifies the mechanism boundary on the target embodied protocol.
 
@@ -328,11 +328,11 @@ Random matching & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $75
 \tabnote{Comp. denotes inference-stage shared+private components; Ratio is computed relative to 960 all-private components.}
 \end{table}
 
-Full FACADE reduces the inference component ratio to 0.922 while nearly preserving all-private accuracy. Disabling candidate promotion or replacing functional matching with parameter matching degenerates to the all-private high-storage point. Random matching compresses the ratio to 0.211 but substantially reduces accuracy, showing that the benefit of FACADE comes from functional response alignment rather than arbitrary sharing.
+Full FACADE reduces the inference component ratio to 0.922 while nearly preserving all-private accuracy. Disabling candidate promotion or replacing functional matching with parameter matching degenerates to the all-private high-storage point, showing that raw parameter similarity does not capture functional equivalence between LoRA components. Random matching compresses the ratio to 0.211 but substantially reduces accuracy, so the benefit comes from functional response alignment rather than arbitrary sharing.
 
 \section{Conclusion and Outlook}
 
-This paper presents FACADE, which moves LoRA sharing decisions from full adapters to the rank-component level and discovers reusable functional atoms using residual-response signatures on a unified probe buffer. Through shared/private/candidate pools, FACADE confirms cross-task reuse during training and loads only the shared atoms routed to a task and the necessary private atoms at inference time, directly optimizing the inference-time adapter footprint. On five task-incremental sequences with a frozen ViT-B/16 backbone, FACADE approaches Independent LoRA accuracy while reducing inference components; on ImageNet-R 40T, its component ratio is 0.803, and FACADE-Mem further reduces the ratio to about $0.28$--$0.31$. Future work will extend the framework to continual adaptation in navigation, manipulation, or closed-loop control, and compress the training-stage candidate cache to cover full-lifecycle total storage.
+This paper shows that continual adaptation with a frozen visual backbone need not store LoRA updates at the full-adapter granularity. By comparing residual responses of rank-one components on a unified probe buffer, FACADE converts repeated cross-task adaptation functions into routable shared atoms, reducing inference-time adapter footprint while staying close to per-task LoRA accuracy. \emph{Limitations.} FACADE currently assumes task-incremental evaluation with task IDs, focuses on egocentric perception classification rather than closed-loop control, and still requires a training-stage candidate cache. Future work will study task-agnostic routing, candidate aging/merging, and online adaptation in navigation and manipulation.
 
 \begin{thebibliography}{99}
 
@@ -365,6 +365,9 @@ Z.~Wang, Z.~Zhang, C.-Y. Lee, H.~Zhang, R.~Sun, X.~Ren, G.~Su, V.~Perot, J.~Dy, 
 
 \bibitem{wang2022dualprompt}
 Z.~Wang, Z.~Zhang, S.~Ebrahimi, R.~Sun, H.~Zhang, C.-Y. Lee, X.~Ren, G.~Su, V.~Perot, J.~Dy, and T.~Pfister, ``DualPrompt: Complementary prompting for rehearsal-free continual learning,'' in \emph{Proc. European Conference on Computer Vision (ECCV)}, 2022, pp. 631--648.
+
+\bibitem{chen2024duallora}
+H.~Chen, J.~Li, W.~Zhuang, C.~Chen, and L.~Lyu, ``Replay-Free Continual Low-Rank Adaptation with Dynamic Memory,' \emph{arXiv preprint arXiv:2411.00623}, 2024.
 
 \bibitem{liang2024inflora}
 Y.-S. Liang and W.-J. Li, ``InfLoRA: Interference-Free Low-Rank Adaptation for Continual Learning,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2024, pp. 23638--23647.
