@@ -1,6 +1,4 @@
 \documentclass[conference]{IEEEtran}
-\IEEEoverridecommandlockouts
-% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
 \usepackage{cite}
 \usepackage{amsmath, amssymb, amsfonts}
 \usepackage{algorithmic}
@@ -29,11 +27,11 @@ Corresponding author: zxycs@zqu.edu.cn}}
 \maketitle
 
 \begin{abstract}
-Long-term egocentric visual models on edge devices must continually adapt to new scenes and categories, yet storing an independent LoRA adapter for every task makes the inference-time footprint grow linearly. This paper presents FACADE (Functional Alignment-based Continual Adaptive DEcomposition), which models LoRA rank-one components as routable functional atoms and discovers reusable atoms through residual-response signatures on a unified probe buffer. On five task-incremental sequences with a frozen ViT-B/16 backbone, FACADE stays close to Independent LoRA while reducing inference components. On ImageNet-R 40T, it achieves 81.02\% Avg Acc with a 0.803 component ratio, compared with 81.44\% for Independent LoRA. A stronger compression setting, FACADE-Mem, further reduces the ratio to about 0.28--0.31. These results suggest that probe-level functional responses expose LoRA adaptation redundancy in egocentric task streams, enabling a tunable memory--accuracy trade-off for continual edge visual adaptation.
+Long-term egocentric visual models on edge devices must continually adapt to new scenes and categories, yet storing an independent Low-Rank Adaptation (LoRA) adapter for every task makes the inference-time footprint grow linearly. This paper presents FACADE (Functional Alignment-based Continual Adaptive DEcomposition), which models LoRA rank-one components as routable functional atoms and discovers reusable atoms through residual-response signatures on a unified probe buffer. On five task-incremental sequences with a frozen ViT-B/16 backbone, FACADE stays close to Independent LoRA while reducing inference components. On the ImageNet-R 40-task sequence, it achieves 81.02\% average accuracy with a 0.803 component ratio, compared with 81.44\% for Independent LoRA. A stronger compression setting, FACADE-Mem, further reduces the ratio to about 0.28--0.31. These results suggest that probe-level functional responses expose LoRA adaptation redundancy in egocentric task streams, enabling a tunable memory--accuracy trade-off for continual edge visual adaptation.
 \end{abstract}
 
 \begin{IEEEkeywords}
-egocentric vision, continual adaptation, PEFT, LoRA, inference-time footprint, rank components
+egocentric vision, continual adaptation, parameter-efficient fine-tuning, LoRA, inference-time footprint, rank components
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -254,11 +252,11 @@ Beyond the component ratio in the main table, FACADE's alignment records show th
     \centering
     \begin{minipage}[t]{0.49\columnwidth}
         \centering
-        \includegraphics[width=\linewidth]{deployment_footprint.pdf}
+        \includegraphics[width=\linewidth]{deployment_footprint.png}
     \end{minipage}\hfill
     \begin{minipage}[t]{0.49\columnwidth}
         \centering
-        \includegraphics[width=\linewidth]{deployment_accuracy.pdf}
+        \includegraphics[width=\linewidth]{deployment_accuracy.png}
     \end{minipage}
     \caption{FP16 inference adapter memory and average accuracy of FACADE-Mem (mean $\pm$ standard deviation over 3 seeds).}
     \label{fig:deployment_footprint_en}
@@ -352,7 +350,7 @@ D.~Wen, Z.~Zhong, D.~Schneider, M.~Zaremski, L.~Kunzmann, Y.~Shi, R.~Liu, Y.~Che
 N.~Houlsby, A.~Giurgiu, S.~Jastrzebski, B.~Morrone, Q.~de Laroussilhe, A.~Gesmundo, M.~Attariyan, and S.~Gelly, ``Parameter-efficient transfer learning for NLP,'' in \emph{Proc. International Conference on Machine Learning (ICML)}, 2019, pp. 2790--2799.
 
 \bibitem{pfeiffer2021adapterfusion}
-J.~Pfeiffer, A.~Kamath, A.~Ruckl\'{e}, K.~Cho, and I.~Gurevych, ``AdapterFusion: Non-destructive task composition for transfer learning,'' in \emph{Proc. Conference of the European Chapter of the Association for Computational Linguistics (EACL)}, 2021, pp. 487--503.
+J.~Pfeiffer, A.~Ruckl\'{e}, C.~Poth, A.~Kamath, I.~Vuli\'{c}, S.~Ruder, K.~Cho, and I.~Gurevych, ``AdapterFusion: Non-destructive task composition for transfer learning,'' in \emph{Proc. Conference of the European Chapter of the Association for Computational Linguistics (EACL)}, 2021, pp. 487--503.
 
 \bibitem{lester2021power}
 B.~Lester, R.~Al-Rfou, and N.~Constant, ``The power of scale for parameter-efficient prompt tuning,'' in \emph{Proc. Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2021, pp. 3045--3059.
@@ -367,7 +365,7 @@ Z.~Wang, Z.~Zhang, C.-Y. Lee, H.~Zhang, R.~Sun, X.~Ren, G.~Su, V.~Perot, J.~Dy, 
 Z.~Wang, Z.~Zhang, S.~Ebrahimi, R.~Sun, H.~Zhang, C.-Y. Lee, X.~Ren, G.~Su, V.~Perot, J.~Dy, and T.~Pfister, ``DualPrompt: Complementary prompting for rehearsal-free continual learning,'' in \emph{Proc. European Conference on Computer Vision (ECCV)}, 2022, pp. 631--648.
 
 \bibitem{chen2024duallora}
-H.~Chen, J.~Li, W.~Zhuang, C.~Chen, and L.~Lyu, ``Replay-Free Continual Low-Rank Adaptation with Dynamic Memory,' \emph{arXiv preprint arXiv:2411.00623}, 2024.
+H.~Chen, J.~Li, W.~Zhuang, C.~Chen, and L.~Lyu, ``Replay-Free Continual Low-Rank Adaptation with Dynamic Memory,'' \emph{arXiv preprint arXiv:2411.00623}, 2024.
 
 \bibitem{liang2024inflora}
 Y.-S. Liang and W.-J. Li, ``InfLoRA: Interference-Free Low-Rank Adaptation for Continual Learning,'' in \emph{Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2024, pp. 23638--23647.
