@@ -109,11 +109,11 @@ Here $b_{t,g,i}$ is the $i$-th column of $B_{t,g}$, and $a_{t,g,i}^{\top}$ is th
 
 For a new task $\mathcal{T}_t$, FACADE trains a temporary LoRA and a task head while freezing the backbone; after training, it extracts the components at each injection location. To make signatures comparable, FACADE maintains a small FIFO probe buffer that contains only observed training inputs and is not used for gradient updates, old-task replay, or final inference. During task-$t$ decomposition, the model collects probe activations $X_{t,g}$ at location $g$ and uses the same $X_{t,g}$ to compute current signatures for new atoms, shared atoms, and candidate atoms.
 
-For an atom $u=(g,a_u,b_u,s)$ at location $g$, its response on the current probe activations is
+For an atom $u=(g,a_u,b_u,s)$ at location $g$, with $c_u=s b_u a_u^\top$, its response on the current probe activations is
 \begin{equation}
     R_t(u;g)
     =
-    u(X_{t,g})
+    X_{t,g}c_u^\top
     =
     s(X_{t,g}a_u)b_u^\top
     \in\mathbb{R}^{N_{t,g}\times d_g^{\mathrm{out}}},
