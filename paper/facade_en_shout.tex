@@ -79,7 +79,7 @@ Recent work has also explored fine-grained reuse in low-rank updates. MoRAM~\cit
 \begin{figure*}[tp]
     \centering
     \includegraphics[width=0.95\textwidth]{facade_flow.png}%
-    \caption{FACADE pipeline: train a temporary LoRA, decompose it into rank-one atoms, and match residual-response signatures on a unified probe buffer to build shared/private routes.}
+    \caption{Overview of FACADE. For each task, FACADE trains a temporary LoRA, decomposes it into rank-one atoms, and matches residual-response signatures on a unified probe buffer to build shared/private routes.}
     \label{fig:facade_flow}
 \end{figure*}
 
@@ -164,7 +164,7 @@ The experiments evaluate the accuracy--memory trade-off of FACADE on standard vi
 \setlength{\aboverulesep}{3pt}
 \setlength{\belowrulesep}{3pt}
 \renewcommand{\arraystretch}{0.95}
-\caption{Main results under standard visual and egocentric task-incremental settings (mean $\pm$ standard deviation over 3 seeds, unit: \%).}
+\caption{Main results under standard visual and egocentric task-incremental settings. Accuracies are reported as mean $\pm$ standard deviation over 3 seeds (\%).}
 \label{tab:main_results_en_full}
 \resizebox{\textwidth}{!}{%
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccc@{}}
@@ -208,7 +208,7 @@ Dataset & Method & {Avg Acc} & {Components} & {Ratio} \\
 \bottomrule
 \end{tabular*}
 }
-\tabnote{Embodied-Ego and Embodied-Ego-B are low-shot protocols constructed from IMPACT ego-view frames with non-overlapping action classes. Components are inference-stage shared+private rank components; Ratio is relative to rank-4 Independent LoRA. Task heads are shared by all methods and are not counted.}
+\tabnote{Embodied-Ego and Embodied-Ego-B are low-shot protocols constructed from IMPACT ego-view frames with non-overlapping action classes. Components denote inference-time shared+private rank components; Ratio is relative to rank-4 Independent LoRA. Task heads are shared by all methods and are not counted.}
 \end{table*}
 
 We evaluate FACADE under task-incremental continual adaptation: tasks arrive sequentially, the task ID is available at test time, and evaluation uses the corresponding task head and task-specific adapter memory. We do not evaluate task inference or class-incremental classification. Standard visual sequences include Split CIFAR-100~\cite{krizhevsky2009learning} 20T with 5 classes per task and Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T with 10/5 classes per task. Egocentric sequences are constructed by sampling IMPACT~\cite{wen2026impact} ego-view frames: \textbf{Embodied-Ego 10T} uses 50 action classes, 5 classes per task, and 20/20 training/test frames per class; \textbf{Embodied-Ego-B 10T} uses non-overlapping classes 51--100 with 18/18 frames per class. These splits are fixed by this paper rather than predefined by IMPACT, and isolate front-end adapter memory without evaluating closed-loop control.
@@ -258,7 +258,7 @@ Beyond the component ratio in the main table, FACADE's alignment records show th
         \centering
         \includegraphics[width=\linewidth]{deployment_accuracy.png}
     \end{minipage}
-    \caption{FP16 inference adapter memory and average accuracy of FACADE-Mem (mean $\pm$ standard deviation over 3 seeds).}
+    \caption{FP16 inference-time adapter memory and average accuracy of FACADE-Mem. Error bars denote standard deviation over 3 seeds.}
     \label{fig:deployment_footprint_en}
 \end{figure}
 
@@ -273,7 +273,7 @@ In long-term task streams, shared atoms can be repeatedly routed by subsequent t
 \setlength{\aboverulesep}{2pt}
 \setlength{\belowrulesep}{2pt}
 \renewcommand{\arraystretch}{0.95}
-\caption{Estimated FP16 inference adapter memory for long-term or multi-device deployment.}
+\caption{Estimated FP16 inference-time adapter memory for long-term or multi-device deployment.}
 \label{tab:deployment_projection_en}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
 \toprule
@@ -290,7 +290,7 @@ In long-term task streams, shared atoms can be repeatedly routed by subsequent t
 & $10^6$ & 20.00 TB & 6.00 TB & 14.00 TB \\
 \bottomrule
 \end{tabular*}
-\tabnote{$N$ denotes the number of task-adapter instances to store. Only FP16 LoRA adapter weights are counted. FACADE-Mem uses a fixed $\rho=0.30$ and does not extrapolate the decreasing trend observed in longer sequences.}
+\tabnote{$N$ denotes the number of task-adapter instances to store. Only FP16 LoRA adapter weights are counted. FACADE-Mem uses a fixed $\rho=0.30$ and does not extrapolate the decreasing ratio observed in longer sequences.}
 \end{table}
 
 If the training-stage CandidatePool is included, the total component ratios of FACADE are 1.597, 1.722, and 1.147 on CIFAR-100 20T, ImageNet-R 20T, and ImageNet-R 40T, respectively. Therefore, if the objective shifts to full-lifecycle total storage, additional mechanisms such as candidate aging, top-$k$ retention, or periodic merging are needed.
@@ -309,7 +309,7 @@ Candidate-to-shared promotion and shared alignment are observed across sequences
 \setlength{\aboverulesep}{2pt}
 \setlength{\belowrulesep}{2pt}
 \renewcommand{\arraystretch}{0.95}
-\caption{Key ablations on Embodied-Ego 10T (mean $\pm$ standard deviation over 3 seeds).}
+\caption{Key ablations on Embodied-Ego 10T. Results are mean $\pm$ standard deviation over 3 seeds.}
 \label{tab:ablation_en}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccccc}
@@ -323,7 +323,7 @@ Random matching & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $75
 \bottomrule
 \end{tabular}
 }
-\tabnote{Comp. denotes inference-stage shared+private components; Ratio is computed relative to 960 all-private components.}
+\tabnote{Comp. denotes inference-time shared+private components; Ratio is computed relative to 960 all-private components.}
 \end{table}
 
 Full FACADE reduces the inference component ratio to 0.922 while nearly preserving all-private accuracy. Disabling candidate promotion or replacing functional matching with parameter matching degenerates to the all-private high-storage point, showing that raw parameter similarity does not capture functional equivalence between LoRA components. Random matching compresses the ratio to 0.211 but substantially reduces accuracy, so the benefit comes from functional response alignment rather than arbitrary sharing.
