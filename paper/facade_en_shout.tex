@@ -293,7 +293,7 @@ In long-term task streams, shared atoms can be repeatedly routed by subsequent t
 \tabnote{$N$ denotes the number of task-adapter instances to store. Only FP16 LoRA adapter weights are counted. FACADE-Mem uses a fixed $\rho=0.30$ and does not extrapolate the decreasing ratio observed in longer sequences.}
 \end{table}
 
-If the training-stage CandidatePool is included, the total component ratios of FACADE are 1.597, 1.722, and 1.147 on CIFAR-100 20T, ImageNet-R 20T, and ImageNet-R 40T, respectively. Therefore, if the objective shifts to full-lifecycle total storage, additional mechanisms such as candidate aging, top-$k$ retention, or periodic merging are needed.
+If the training-stage CandidatePool is included, the total component ratios of FACADE are 1.597, 1.722, and 1.147 on CIFAR-100 20T, ImageNet-R 20T, and ImageNet-R 40T, respectively. Probe-based matching runs only at task boundaries without backpropagation; with fixed probe size and rank, signature refresh and matching costs grow linearly with the retained shared/candidate atoms. The probe buffer and candidate cache are excluded from inference. For full-lifecycle storage, candidate aging, top-$k$ retention, or periodic merging could help control cache growth.
 
 \subsection{Ablation and Mechanism Diagnostics}
 \label{sec:threshold_sensitivity}
@@ -330,7 +330,7 @@ Full FACADE reduces the inference component ratio to 0.922 while nearly preservi
 
 \section{Conclusion and Outlook}
 
-This paper shows that continual adaptation with a frozen visual backbone need not store LoRA updates at the full-adapter granularity. By comparing residual responses of rank-one components on a unified probe buffer, FACADE converts repeated cross-task adaptation functions into routable shared atoms, reducing inference-time adapter footprint while staying close to per-task LoRA accuracy. \emph{Limitations.} FACADE currently assumes task-incremental evaluation with task IDs, focuses on egocentric perception classification rather than closed-loop control, and still requires a training-stage candidate cache. Future work will study task-agnostic routing, candidate aging/merging, and online adaptation in navigation and manipulation.
+This paper shows that continual adaptation with a frozen visual backbone need not store LoRA updates at the full-adapter granularity. By comparing residual responses of rank-one components on a unified probe buffer, FACADE converts repeated cross-task adaptation functions into routable shared atoms, reducing inference-time adapter footprint while staying close to per-task LoRA accuracy. \emph{Limitations.} FACADE currently assumes task-incremental evaluation with task IDs, focuses on egocentric perception classification rather than closed-loop control, and still requires a training-stage candidate cache. Future work will explore predicting task routes and associated heads from frozen visual features while retaining FACADE's shared/private atom library, alongside candidate aging and longer egocentric evaluation.
 
 \begin{thebibliography}{99}
 
