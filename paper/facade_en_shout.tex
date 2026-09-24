@@ -241,7 +241,7 @@ Baselines include Linear Probe, Independent LoRA~\cite{hu2022lora}, DualLoRA~\ci
 
 Table~\ref{tab:main_results_en_full} reports the default accuracy-preserving operating point of FACADE. FACADE is not designed to dominate every single-point accuracy comparison; instead, it aims to reduce inference components while staying close to Independent LoRA. The component ratios over the five sequences are $0.913$, $0.900$, $0.803$, $0.922$, and $0.913$. The long ImageNet-R 40T sequence best illustrates the default reuse benefit: FACADE retains 81.02\% Avg Acc using about 80\% of the components. InfLoRA achieves higher accuracy on some ImageNet-R settings but does not reduce inference components; the two methods address orthogonal goals, namely interference suppression and deployment compression.
 
-On the two target egocentric protocols, FACADE maintains accuracy close to Independent LoRA and reduces 960 components to about 885 and 877. Because Embodied-Ego and Embodied-Ego-B use low-shot fine-grained action frames with non-overlapping classes, their absolute accuracies are lower than those on standard visual sequences; the focus is accuracy retention and footprint reduction relative to Independent LoRA under the same protocol.
+On the two target egocentric protocols, FACADE maintains accuracy close to Independent LoRA and reduces 960 components to about 885 and 877. Because Embodied-Ego and Embodied-Ego-B use low-shot fine-grained action frames with non-overlapping classes, their absolute accuracies are lower than those on standard visual sequences; the focus is accuracy retention and footprint reduction relative to Independent LoRA under the same protocol. The two disjoint egocentric splits test reuse across different action sets, complementing the longer-horizon evidence from ImageNet-R 40T.
 
 \subsection{Deployment Memory--Accuracy Analysis}
 \label{sec:embodied_reuse_analysis}
@@ -293,7 +293,7 @@ In long-term task streams, shared atoms can be repeatedly routed by subsequent t
 \tabnote{$N$ denotes the number of task-adapter instances to store. Only FP16 LoRA adapter weights are counted. FACADE-Mem uses a fixed $\rho=0.30$ and does not extrapolate the decreasing ratio observed in longer sequences.}
 \end{table}
 
-If the training-stage CandidatePool is included, the total component ratios of FACADE are 1.597, 1.722, and 1.147 on CIFAR-100 20T, ImageNet-R 20T, and ImageNet-R 40T, respectively. Signature refresh and matching costs grow with pool size but arise only at task boundaries, outside inference. Therefore, if the objective shifts to full-lifecycle total storage, additional mechanisms such as candidate aging, top-$k$ retention, or periodic merging are needed.
+If the training-stage CandidatePool is included, the total component ratios of FACADE are 1.597, 1.722, and 1.147 on CIFAR-100 20T, ImageNet-R 20T, and ImageNet-R 40T, respectively. With fixed probe and rank budgets, signature refresh and matching grow linearly with the shared and candidate pool sizes per task. These operations occur only at task boundaries; neither the candidate cache nor probe-based matching enters the inference path. For longer streams, candidate aging or top-$k$ retention could bound candidate storage and search while preserving private atoms used by existing routes.
 
 \subsection{Ablation and Mechanism Diagnostics}
 \label{sec:threshold_sensitivity}
@@ -330,7 +330,7 @@ Full FACADE reduces the inference component ratio to 0.922 while nearly preservi
 
 \section{Conclusion and Outlook}
 
-This paper shows that continual adaptation with a frozen visual backbone need not store LoRA updates at the full-adapter granularity. By comparing residual responses of rank-one components on a unified probe buffer, FACADE converts repeated cross-task adaptation functions into routable shared atoms, reducing inference-time adapter footprint while staying close to per-task LoRA accuracy. \emph{Limitations.} FACADE currently assumes task-incremental evaluation with task IDs, focuses on egocentric perception classification rather than closed-loop control, and still requires a training-stage candidate cache. Future work will explore task-agnostic selection of task heads and atom routes from frozen visual features, reusing the existing atom library.
+This paper shows that continual adaptation with a frozen visual backbone need not store LoRA updates at the full-adapter granularity. By comparing residual responses of rank-one components on a unified probe buffer, FACADE converts repeated cross-task adaptation functions into routable shared atoms, reducing inference-time adapter footprint while staying close to per-task LoRA accuracy. \emph{Limitations.} FACADE currently assumes task-incremental evaluation with task IDs, focuses on egocentric perception classification rather than closed-loop control, and still requires a training-stage candidate cache. Task-agnostic deployment could use frozen visual features to select a task head and its atom route, reusing the existing library without changing atom construction. Future work will evaluate this extension on longer egocentric streams and in navigation and manipulation.
 
 \begin{thebibliography}{99}
 
