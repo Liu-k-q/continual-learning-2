@@ -1,0 +1,14 @@
+[
+  {
+    "figure": "图1-1_持续视觉任务背景与组件复用.png",
+    "sha256": "eecb39faecd8c141de045343f2278e58dc07130f5939d7b27d5cc3984b5e8f4e",
+    "source": "用户本轮提供的原图",
+    "embedded_member": "word/media/facade_user_figure1.png"
+  },
+  {
+    "figure": "图6-1_功能对齐与任务特定推理.png",
+    "sha256": "5d04697df354d072a2c54abb8d59039b4dd0d72217f77bedc558d1ec1d17cd8f",
+    "source": "用户本轮提供的原图",
+    "embedded_member": "word/media/facade_user_figure2.png"
+  }
+]
