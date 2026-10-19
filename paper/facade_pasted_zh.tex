@@ -1,0 +1,400 @@
+  \documentclass[conference]{IEEEtran}
+\usepackage{xeCJK}
+\usepackage{cite}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\graphicspath{{paper/submission_figures/}{./}{paper/}{outputs/embodied_ego_p0_analysis/}{outputs/threshold_sweep_fast_e3/combined_figures/}{outputs/figures/}{outputs/threshold_sweep_fast/combined_figures/}{outputs/fig2_proposals/}{../paper/submission_figures/}{../outputs/embodied_ego_p0_analysis/}{../outputs/threshold_sweep_fast_e3/combined_figures/}{../outputs/figures/}{../outputs/threshold_sweep_fast/combined_figures/}{../outputs/fig2_proposals/}}
+\addtolength{\topmargin}{0.05in}
+\addtolength{\textheight}{-0.10in}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\newcommand{\tabnote}[1]{\vspace{0.25em}\par\footnotesize\emph{注：} #1}
+
+\renewcommand{\abstractname}{摘要}
+\renewcommand{\IEEEkeywordsname}{关键词}
+\renewcommand{\refname}{参考文献}
+\begin{document}
+
+\title{FACADE：面向长期第一视角端侧视觉适配的功能原子复用}
+\author{\IEEEauthorblockN{Kangquan Liu\IEEEauthorrefmark{1}, Xiangyuan Zhu\IEEEauthorrefmark{1},
+Yulong Chen\IEEEauthorrefmark{1},
+Zhuoqian Xie\IEEEauthorrefmark{1},
+Shiru Li\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}肇庆学院计算机科学与软件学院，中国广东肇庆 516061\\
+通信作者：zxycs@zqu.edu.cn}}
+
+\maketitle
+
+\begin{abstract}
+端侧设备上的长期第一视角视觉模型必须持续适配新场景与新类别，但为每个任务存储独立的低秩适配（LoRA）适配器，会使推理阶段的存储占用线性增长。本文提出 FACADE（基于功能对齐的持续自适应分解），将 LoRA 的秩一分量建模为可路由的功能原子，并通过统一探测缓冲区上的残差响应签名发现可复用原子。在冻结视觉 Transformer（ViT）-B/16 主干网络的五个任务增量序列上，FACADE 在减少推理分量数量的同时，保持了接近独立 LoRA 的准确率。在 ImageNet-R 40 任务序列上，FACADE 以 0.803 的分量比例获得了 81.02\% 的平均准确率，而独立 LoRA 的平均准确率为 81.44\%。压缩力度更大的设置 FACADE-Mem 进一步将该比例降至约 0.28--0.31。结果表明，探测样本上的功能响应能够揭示第一视角任务流中的 LoRA 适配冗余，从而为端侧持续视觉适配提供可调的存储占用与准确率权衡。
+\end{abstract}
+
+\begin{IEEEkeywords}
+第一视角视觉，持续适配，LoRA，推理阶段存储占用，秩分量
+\end{IEEEkeywords}
+
+\section{引言}
+\label{sec:introduction}
+
+长期运行的具身智能体和移动设备会反复遇到新的场景、物体、动作组合与视角。这些变化首先影响第一视角感知前端，而不一定需要新的闭环控制策略。由于此类系统通常部署于端侧设备，持续适配必须在保持感知准确率的同时，控制随任务累积的额外存储开销。
+
+参数高效微调（PEFT）为这一场景提供了可行路径：冻结预训练主干网络，同时为新任务训练轻量级适配器模块~\cite{houlsby2019parameter,hu2022lora}。然而，在任务增量视觉适配中，为每个新任务存储独立的低秩适配（LoRA）适配器，会使推理阶段的适配器存储占用线性增长。例如，在视觉 Transformer（ViT）-B/16 的全部 12 个模块的 Q/V 投影中注入秩为 4 的 LoRA，每个任务会新增 96 个秩分量。当系统经历数十乃至数百个任务时，累积的适配器便成为端侧部署的瓶颈。因此，我们提出以下问题：\emph{如何在保持接近逐任务独立适配器准确率的同时，减少推理阶段必须保留的适配器分量？}
+
+现有持续学习与 PEFT 方法包括共享与私有适配器分解、InfLoRA~\cite{liang2024inflora} 等低秩子空间约束方法，以及 L2P~\cite{wang2022learning} 和 DualPrompt~\cite{wang2022dualprompt} 等基于提示的复用策略。这些方法通常在提示、适配器或子空间层面作出共享决策。然而，第一视角任务流中往往存在更细粒度的视觉适配冗余，例如手与物体区域、局部边缘、运动方向和空间关系。将完整适配器视为不可分割的单元，会使人们难以判断哪些内部更新可以复用，哪些应保持任务专有。
+
+我们提出 \textbf{FACADE}（基于功能对齐的持续自适应分解），这是一个面向长期端侧视觉适配的 LoRA 功能原子复用框架。FACADE 将每个 LoRA 适配器分解为秩一功能原子，并在统一的先进先出（FIFO）探测缓冲区上比较残差响应签名，使复用决策取决于分量响应，而非原始参数相似性。基于这些签名，FACADE 维护共享池、候选池和私有池，分别存放已确认可复用的原子、等待确认的原子和任务私有原子。候选确认晋升机制要求候选原子在后续任务中再次表现出相似响应，才能晋升至共享池。部署时，FACADE 仅加载经路由选中的共享原子和必要的私有原子，因此其主要指标能够直接衡量推理阶段的适配器存储占用。本文聚焦于前端视觉适配，而非导航、操作或闭环控制。
+
+我们在冻结 ViT-B/16 主干网络的任务增量持续适配协议下评估 FACADE，涵盖三个标准视觉序列，以及两个由 IMPACT~\cite{wen2026impact} 第一视角帧构建的第一视角感知序列。实验检验长期第一视角任务流中是否存在可供端侧部署复用的视觉适配原子。主要贡献如下：
+
+\begin{enumerate}
+
+    \item \textbf{面向部署的问题建模}。我们将长期第一视角视觉 PEFT 适配建模为推理阶段的适配器存储占用管理问题。
+
+    \item \textbf{功能原子复用机制}。我们将 LoRA 秩一分量建模为可路由的功能原子，通过探测样本上的残差响应签名而非参数相似性，发现可复用原子。
+
+    \item \textbf{可调的部署权衡}。五个任务增量序列上的实验表明，FACADE 能够在保持接近独立 LoRA 准确率的同时减少推理分量，FACADE-Mem 则进一步将分量比例降至约 $0.28$--$0.31$。
+
+\end{enumerate}
+
+\section{背景与相关工作}
+\label{sec:related_work}
+
+\subsection{持续学习与具身感知中的部署瓶颈}
+
+具身智能系统需要维持第一视角视觉、交互动作与空间环境之间的联系。Ego4D~\cite{grauman2022ego4d} 等第一视角数据集和 Habitat~\cite{savva2019habitat} 等具身环境表明，感知前端是感知与行动系统的关键基础。持续学习研究非平稳任务流中的知识获取与干扰缓解~\cite{wang2024comprehensive}。随着预训练视觉主干网络的广泛应用，冻结主干网络并进行轻量级持续适配已成为常见部署需求。此时，瓶颈便从单纯的遗忘问题转向端侧设备的推理存储占用：为每个任务独立存储秩为 4 的 LoRA 适配器，会使适配器分量数量线性增长。
+
+\subsection{面向持续学习的参数高效适配}
+
+参数高效微调通过向冻结的主干网络中注入少量可训练参数来适配任务。代表性方法包括适配器模块~\cite{houlsby2019parameter}、提示调优~\cite{lester2021power} 和 LoRA~\cite{hu2022lora}。L2P~\cite{wang2022learning}、DualPrompt~\cite{wang2022dualprompt} 和 InfLoRA~\cite{liang2024inflora} 等持续 PEFT 方法通过提示选择或低秩子空间约束建模跨任务关系，而 AdapterFusion~\cite{pfeiffer2021adapterfusion} 及相关适配器组合方法则复用适配器表征以实现迁移学习。这些方法的共享粒度通常停留在提示、适配器或子空间层面。第一视角视觉冗余，包括手与物体交互、局部边缘和空间关系，往往具有更细的粒度，因此需要能够直接核算部署存储占用的分量级复用单元。
+
+\subsection{细粒度跨任务知识复用}
+
+近期工作也探索了低秩更新中的细粒度复用。MoRAM~\cite{moram2025} 将秩一适配器视为可增量扩展的记忆专家，而 LiteLoRA~\cite{litelora2026} 则从持续微调中的适配器冗余中学习可复用的低秩表征。相比之下，FACADE 不引入额外的路由网络或门控目标，而是在统一探测激活上对残差响应进行训练后匹配，其目标是直接可计数的推理阶段 LoRA 分量存储占用，而非仅抑制遗忘。
+
+\begin{figure*}[tp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{facade_flow.png}%
+    \caption{FACADE 概览。对于每个任务，FACADE 训练临时 LoRA，将其分解为秩一原子，并在统一探测缓冲区上匹配残差响应签名，以构建共享与私有原子的路由。}
+    \label{fig:facade_flow}
+\end{figure*}
+
+\section{方法：FACADE}
+\label{sec:method}
+
+\subsection{问题设定与功能原子}
+
+图~\ref{fig:facade_flow} 展示了 FACADE。对于每个新任务，FACADE 训练临时 LoRA，将其分解为秩一功能原子，并在统一探测缓冲区上计算残差响应签名。新原子会与共享原子匹配、进入候选池等待后续确认，或保留为任务私有原子。推理时，仅使用路由选中的共享与私有原子。
+
+对于每个注入位置 $g$，FACADE 维护共享池 $\mathcal{S}_g$、候选池 $\mathcal{C}_g$、任务私有池 $\mathcal{P}_{t,g}$ 和任务路由 $\mathcal{R}_{t,g}\subseteq\mathcal{S}_g$。共享池存储已确认可复用的原子，候选池临时存储等待确认的原子，私有池存储任务专有原子。
+
+令 $\mathcal{G}$ 表示所有 LoRA 注入位置。本文中，$g\in\mathcal{G}$ 对应于 Transformer 模块中的注意力 Q 或 V 投影。对于任务 $t$ 和位置 $g$，临时 LoRA 更新可写为
+\begin{equation}
+\begin{aligned}
+    \Delta W_{t,g}
+    &=sB_{t,g}A_{t,g}
+    =\sum_{i=1}^{r} c_{t,g,i}, \\
+    c_{t,g,i}
+    &=s b_{t,g,i}a_{t,g,i}^{\top},
+    \quad s=\frac{\alpha}{r}.
+\end{aligned}
+\end{equation}
+其中，$b_{t,g,i}$ 是第 $i$ 列向量，取自 $B_{t,g}$；$a_{t,g,i}^{\top}$ 是第 $i$ 行向量，取自 $A_{t,g}$。每个 $c_{t,g,i}$ 都是固定注入位置内可独立执行的秩一残差算子，可以单独存储、复用或路由。我们将其视为操作层面的功能原子，而不假设 LoRA 按因子分解得到的秩一表示在数学上具有唯一性。
+
+\subsection{基于探测的功能响应签名}
+
+对于新任务 $\mathcal{T}_t$，FACADE 在冻结主干网络的同时训练临时 LoRA 和任务头；训练完成后，提取各注入位置的分量。为保证签名可比，FACADE 维护一个小型 FIFO 探测缓冲区，其中仅包含已观测到的训练输入，不用于梯度更新、旧任务回放或最终推理。在任务 $t$ 的分解过程中，模型收集探测激活 $X_{t,g}$（位于位置 $g$），并使用同一组 $X_{t,g}$ 计算新原子、共享原子和候选原子的当前签名。
+
+对于原子 $u=(g,a_u,b_u,s)$，其位于位置 $g$，令 $c_u=s b_u a_u^\top$，其在当前探测激活上的响应为
+\begin{equation}
+    R_t(u;g)
+    =
+    X_{t,g}c_u^\top
+    =
+    s(X_{t,g}a_u)b_u^\top
+    \in\mathbb{R}^{N_{t,g}\times d_g^{\mathrm{out}}},
+\end{equation}
+其中，词元维度与批次维度被展平为 $N_{t,g}$ 个响应样本。令 $\mu_t(u;g)$ 和 $\sigma_t(u;g)$ 分别表示 $R_t(u;g)$ 沿样本维度计算的各输出维度均值与总体标准差。功能签名为
+\begin{equation}
+    \phi_t(u;g)
+    =
+    \frac{[\mu_t(u;g),\sigma_t(u;g)]}
+    {\max\left(\|[\mu_t(u;g),\sigma_t(u;g)]\|_2,\epsilon\right)},
+\end{equation}
+其中，$\epsilon$ 用于避免零范数。该签名比较的是原子在统一输入参照下的功能响应，而非其原始参数向量；后续消融实验将检验这一选择的必要性。
+
+\subsection{自适应共享与私有分解}
+
+对于从新任务中提取的分量，FACADE 依次执行共享池匹配、候选池匹配和私有存储。匹配仅限于同一注入位置的原子。位置 $g$ 处两个原子的当前功能相似度定义为
+\begin{equation}
+    \kappa_t(u,v;g)
+    =
+    \cos\left(\phi_t(u;g),\phi_t(v;g)\right).
+\end{equation}
+若新分量 $c_{t,g,i}$ 与 $\mathcal{S}_g$ 中某个共享原子的匹配相似度不低于 $\tau_{\mathrm{sh}}$，FACADE 直接将该共享原子加入任务路由，不再存储当前分量。否则，查询 $\mathcal{C}_g$。若最佳候选相似度不低于 $\tau_{\mathrm{cand}}$，则将该候选原子晋升至共享池，并将其来源任务与当前任务均路由至该原子。晋升后，在推理存储核算中，来源任务对应的私有原子由该共享原子替代，从而避免重复计数。若两次匹配均失败，则将当前分量同时插入 $\mathcal{P}_{t,g}$ 和 $\mathcal{C}_g$。候选确认晋升要求功能响应在不同任务间重复出现，从而减少单个任务导致的偶然共享。
+
+\subsection{推理路由与存储核算}
+
+部署任务 $t$ 时，FACADE 仅使用 $\mathcal{R}_{t,g}$ 中的共享原子和 $\mathcal{P}_{t,g}$ 中保留的私有原子，分别应用于各注入位置 $g$；候选池是训练阶段的缓存，不参与推理。本文报告的分量数衡量支持全部已学习任务所需的推理阶段适配器库存储占用，而非单个输入激活的原子数，其计算方式为
+\begin{equation}
+    \sum_{g\in\mathcal{G}}|\mathcal{S}_g|
+    +
+    \sum_{t=1}^{T}\sum_{g\in\mathcal{G}}|\mathcal{P}_{t,g}|.
+\end{equation}
+
+对于每个到来的任务，FACADE 的流程为：（1）冻结主干网络，训练临时 LoRA 和任务头；（2）收集探测激活；（3）分解秩一原子并计算签名；（4）匹配共享池与候选池，将匹配失败的分量写入私有池与候选池；（5）存储各原子池和任务路由以供推理。
+
+\section{实验}
+\label{sec:experiments}
+
+\subsection{实验设置：长期第一视角视觉适配}
+\label{sec:embodied_protocol}
+
+实验在标准视觉任务流与第一视角任务流上评估 FACADE 的准确率与存储占用权衡，并通过部署分析和消融实验检验功能匹配的作用。表~\ref{tab:main_results_en_full} 报告了默认的准确率保持型运行配置。
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\setlength{\aboverulesep}{3pt}
+\setlength{\belowrulesep}{3pt}
+\renewcommand{\arraystretch}{0.95}
+\caption{标准视觉与第一视角任务增量设置下的主要结果。准确率报告为 3 个随机种子下的均值 $\pm$ 标准差（\%）。}
+\label{tab:main_results_en_full}
+\resizebox{\textwidth}{!}{%
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccc@{}}
+\toprule
+数据集 & 方法 & {平均准确率} & {分量数} & {比例} \\
+\midrule
+\multirow{5}{*}{CIFAR-100 20T}
+& 线性探测 & $92.97\pm0.55$ & $0\pm0$ & $0.000\pm0.000$ \\
+& 独立 LoRA & $94.60\pm0.79$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $90.62\pm0.98$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& InfLoRA & $94.30\pm1.00$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $94.68\pm1.01$ & $1753\pm18$ & $0.913\pm0.009$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 20T}
+& 线性探测 & $69.32\pm0.22$ & $0\pm0$ & $0.000\pm0.000$ \\
+& 独立 LoRA & $78.80\pm0.37$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $74.56\pm0.75$ & $2016\pm0$ & $1.050\pm0.000$ \\
+& InfLoRA & $79.75\pm0.84$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $78.58\pm0.60$ & $1729\pm3$ & $0.900\pm0.002$ \\
+\midrule
+\multirow{5}{*}{ImageNet-R 40T}
+& 线性探测 & $75.09\pm0.66$ & $0\pm0$ & $0.000\pm0.000$ \\
+& 独立 LoRA & $81.44\pm0.84$ & $3840\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $78.19\pm0.98$ & $3936\pm0$ & $1.025\pm0.000$ \\
+& InfLoRA & $82.73\pm1.15$ & $3840\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $81.02\pm0.28$ & $3085\pm47$ & $0.803\pm0.012$ \\
+\midrule
+\multirow{5}{*}{Embodied-Ego 10T}
+& 线性探测 & $33.80\pm1.08$ & $0\pm0$ & $0.000\pm0.000$ \\
+& 独立 LoRA & $35.90\pm1.25$ & $960\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $34.73\pm1.82$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& InfLoRA & $34.90\pm1.57$ & $960\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ \\
+\midrule
+\multirow{5}{*}{Embodied-Ego-B 10T}
+& 线性探测 & $40.59\pm1.79$ & $0\pm0$ & $0.000\pm0.000$ \\
+& 独立 LoRA & $44.56\pm1.76$ & $960\pm0$ & $1.000\pm0.000$ \\
+& DualLoRA & $39.37\pm4.02$ & $1056\pm0$ & $1.100\pm0.000$ \\
+& InfLoRA & $44.19\pm1.96$ & $960\pm0$ & $1.000\pm0.000$ \\
+& \textbf{FACADE} & $44.07\pm3.37$ & $877\pm8$ & $0.913\pm0.008$ \\
+\bottomrule
+\end{tabular*}
+}
+\tabnote{Embodied-Ego 和 Embodied-Ego-B 是由 IMPACT 第一视角帧构建的少样本协议，二者的动作类别互不重叠。分量数表示推理阶段共享与私有秩分量的总数；比例以秩为 4 的独立 LoRA 为参照。任务头为所有方法共有的配置，不计入统计。}
+\end{table*}
+
+我们在任务增量持续适配设置下评估 FACADE：任务依次到来，测试时提供任务标识，并使用对应任务头和任务专有适配器存储进行评估。本文不评估任务推断或类别增量分类。标准视觉序列包括每个任务含 5 个类别的 Split CIFAR-100~\cite{krizhevsky2009learning} 20T，以及每个任务分别含 10/5 个类别的 Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T。第一视角序列通过采样 IMPACT~\cite{wen2026impact} 第一视角帧构建：\textbf{Embodied-Ego 10T} 使用 50 个动作类别，每个任务含 5 个类别，每类使用 20/20 帧训练与测试样本；\textbf{Embodied-Ego-B 10T} 使用与前者不重叠的第 51--100 类，每类使用 18/18 帧训练与测试样本。这些划分由本文固定，而非 IMPACT 预先定义，旨在单独考察前端适配器存储开销，不评估闭环控制。
+
+\subsubsection*{指标、实现细节与基线}
+\label{sec:metrics_and_baselines}
+
+令 $A_{t,k}$ 表示任务 $k$ 上的准确率，该准确率在模型学习任务 $t$ 后测得，其中 $k\leq t$。主要指标为最终平均准确率与推理阶段的\textbf{分量数}。最终平均准确率定义为
+\begin{equation}
+    \mathrm{AvgAcc} = \frac{1}{T}\sum_{k=1}^{T} A_{T,k}.
+\end{equation}
+分量数统计支持全部已学习任务所必须存储的 LoRA 秩一分量数量。当独立 LoRA 将秩为 $r$ 的 LoRA 注入 $L$ 个模块的 Q/V 投影时，$T$ 个任务需要 $T\times L\times 2r$ 个分量。FACADE 仅统计推理阶段的共享与私有原子。遗忘量用作辅助诊断指标，定义为
+\begin{equation}
+    \mathrm{Forgetting}
+    =
+    \frac{1}{T-1}\sum_{k=1}^{T-1}
+    \left(
+    \max_{t\in\{k,\ldots,T\}} A_{t,k} - A_{T,k}
+    \right).
+\end{equation}
+
+在任务增量评估中，每种方法均使用对应的任务头与任务专有存储。因此，遗忘量仅用于检查路由是否损害旧任务性能；核心目标是准确率与推理阶段适配器存储占用之间的权衡。
+
+主干网络采用在 ImageNet 上预训练的 ViT-B/16~\cite{dosovitskiy2021image,deng2009imagenet}，并在全过程中保持冻结。LoRA 注入每个 Transformer 模块的注意力 Q/V 投影，默认秩为 $r=4$，$\alpha=8$。所有任务均使用 AdamW~\cite{loshchilov2019decoupled} 训练 3 轮，学习率为 $10^{-3}$，权重衰减为 0.01，批量大小为 8。FACADE 默认采用 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$，探测缓冲区容量为 200，每个任务使用 20 个样本更新缓冲区。主要结果报告随机种子 0/1/2 下的均值与标准差。
+
+比较方法包括线性探测、独立 LoRA~\cite{hu2022lora}、DualLoRA~\cite{chen2024duallora}、InfLoRA~\cite{liang2024inflora} 和 FACADE。线性探测与独立 LoRA 分别提供不使用适配器和逐任务使用独立适配器的参照。DualLoRA 是适配器级共享与私有分解基线，用于区分完整适配器共享与 FACADE 的分量级路由；InfLoRA 则是低秩持续适配基线。除各方法专有模块外，基于 LoRA 的方法均采用相同的主干网络、训练轮数、秩与注入位置。
+
+\subsection{主要结果：感知准确率与推理分量}
+\label{sec:main_results}
+
+表~\ref{tab:main_results_en_full} 报告了 FACADE 默认的准确率保持型运行配置。FACADE 的设计目标并非在每个单一配置的准确率比较中都占据优势，而是在保持接近独立 LoRA 准确率的同时减少推理分量。五个序列上的分量比例分别为 $0.913$、$0.900$、$0.803$、$0.922$ 和 $0.913$。较长的 ImageNet-R 40T 序列最能体现默认配置下的复用收益：FACADE 使用约 80\% 的分量，仍保持 81.02\% 的平均准确率。InfLoRA 在部分 ImageNet-R 设置中取得了更高准确率，但未减少推理分量；两种方法解决的是相互独立的目标，即干扰抑制与部署压缩。
+
+在两个目标第一视角协议上，FACADE 保持了接近独立 LoRA 的准确率，并将 960 个分量分别减少至约 885 个和 877 个。由于 Embodied-Ego 与 Embodied-Ego-B 采用少样本细粒度动作帧，且类别互不重叠，其绝对准确率低于标准视觉序列；本文关注的是相同协议下相对于独立 LoRA 的准确率保持与存储占用降低。这两个互不重叠的第一视角划分检验不同动作集合上的复用，补充了 ImageNet-R 40T 提供的较长时间跨度证据。
+
+\subsection{部署存储占用与准确率分析}
+\label{sec:embodied_reuse_analysis}
+
+除主表中的分量比例外，FACADE 的对齐记录也表明其能够发现第一视角任务间的共享结构：在 Embodied-Ego 10T 上，平均产生约 39 个共享原子、41 次晋升和 75 次对齐。这些记录源于功能响应匹配，而非人工语义标签或固定压缩比例。
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{0.49\columnwidth}
+        \centering
+        \includegraphics[width=\linewidth]{deployment_footprint.png}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.49\columnwidth}
+        \centering
+        \includegraphics[width=\linewidth]{deployment_accuracy.png}
+    \end{minipage}
+    \caption{FACADE-Mem 的 FP16 推理阶段适配器存储占用与平均准确率。误差条表示 3 个随机种子下的标准差。}
+    \label{fig:deployment_footprint_en}
+\end{figure}
+
+图~\ref{fig:deployment_footprint_en} 展示了端侧压缩力度更大的运行配置 FACADE-Mem（$\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$）。该配置鼓励候选原子快速晋升，同时保留更严格的共享匹配阈值，以减少后续误匹配。FP16 推理适配器存储占用是指已部署的共享与私有 LoRA 权重所占用的存储。与默认的准确率保持型配置相比，FACADE-Mem 以准确率换取更小的存储占用：各序列上的推理分量被压缩至独立 LoRA 的约 $0.28$--$0.31$，两个第一视角协议上的 FP16 推理适配器存储占用由 2.95 MB 分别降至约 0.90 MB 和 0.88 MB。
+
+在长期任务流中，共享原子可由后续任务反复路由使用，因此随着可复用视觉模式的积累，新任务的边际适配器开销可能下降。默认 FACADE 在 ImageNet-R 20T/40T 上的比例已体现这一趋势，从 0.900 降至 0.803。表~\ref{tab:deployment_projection_en} 并未外推这一递减趋势，而是仅使用固定的 FACADE-Mem 比例 $\rho=0.30$，将实测运行配置换算为 FP16 推理适配器存储占用。若复用在更长任务流中继续积累，则这一估计对存储节省而言是保守的。
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\setlength{\aboverulesep}{2pt}
+\setlength{\belowrulesep}{2pt}
+\renewcommand{\arraystretch}{0.95}
+\caption{长期或多设备部署下 FP16 推理阶段适配器存储占用的估计值。}
+\label{tab:deployment_projection_en}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+{设置} & {$N$} & {独立 LoRA} & {FACADE-Mem} & {节省量} \\
+\midrule
+\multirow{3}{*}{ViT-B}
+& $10^4$ & 2.95 GB & 0.88 GB & 2.06 GB \\
+& $10^5$ & 29.49 GB & 8.85 GB & 20.64 GB \\
+& $10^6$ & 294.91 GB & 88.47 GB & 206.44 GB \\
+\midrule
+\multirow{3}{*}{20 MB/任务}
+& $10^4$ & 200.00 GB & 60.00 GB & 140.00 GB \\
+& $10^5$ & 2.00 TB & 600.00 GB & 1.40 TB \\
+& $10^6$ & 20.00 TB & 6.00 TB & 14.00 TB \\
+\bottomrule
+\end{tabular*}
+\tabnote{$N$ 表示需存储的任务适配器实例数。仅统计 FP16 LoRA 适配器权重。FACADE-Mem 使用固定的 $\rho=0.30$，不外推在更长序列中观测到的比例递减趋势。}
+\end{table}
+
+若将训练阶段的候选池计入，FACADE 在 CIFAR-100 20T、ImageNet-R 20T 和 ImageNet-R 40T 上的总分量比例分别为 1.597、1.722 和 1.147。在探测样本与秩预算固定时，每个任务的签名刷新与匹配开销随共享池和候选池规模线性增长。这些操作仅在任务边界执行；候选缓存与基于探测的匹配均不进入推理路径。对于更长的任务流，可通过候选老化或保留前 $k$ 个候选的策略，限制候选存储与搜索开销，同时保留现有路由所使用的私有原子。
+
+\subsection{消融实验与机制诊断}
+\label{sec:threshold_sensitivity}
+
+阈值控制 FACADE 的复用激进程度：较低阈值可降低存储比例，但会增加错误共享风险；较高的 $\tau_{\mathrm{cand}}$ 则使方法趋近于全私有存储。默认的 $\tau_{\mathrm{sh}}=\tau_{\mathrm{cand}}=0.7$ 是保持准确率的折中配置，而 FACADE-Mem 使用 $\tau_{\mathrm{sh}}=0.8,\tau_{\mathrm{cand}}=0.0$ 实现更强压缩。
+
+在各个序列中均观测到了候选原子向共享原子的晋升及共享对齐。在 ImageNet-R 40T 上，FACADE 发现了 343 个共享原子，产生了 360 次晋升和 1466 次对齐；在 Embodied-Ego 10T 上，也产生了约 39 个共享原子。这说明共享原子由跨任务重复出现的功能响应触发，而非由预设静态容量或固定压缩比例决定。表~\ref{tab:ablation_en} 进一步在目标具身协议上检验了该机制的适用边界。
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\setlength{\aboverulesep}{2pt}
+\setlength{\belowrulesep}{2pt}
+\renewcommand{\arraystretch}{0.95}
+\caption{Embodied-Ego 10T 上的关键消融实验。结果为 3 个随机种子下的均值 $\pm$ 标准差。}
+\label{tab:ablation_en}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+变体 & {准确率$\uparrow$} & {分量数$\downarrow$} & {比例$\downarrow$} & {共享数} & {对齐数} \\
+\midrule
+\textbf{完整 FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ & $39\pm4$ & $74.7\pm5.7$ \\
+不使用候选晋升 & $35.87\pm1.44$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
+参数匹配 & $35.50\pm1.30$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
+随机匹配 & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $756.7\pm0.6$ \\
+\bottomrule
+\end{tabular}
+}
+\tabnote{分量数表示推理阶段共享与私有分量的总数；比例以 960 个全私有分量为参照计算。}
+\end{table}
+
+完整 FACADE 在几乎保持全私有方案准确率的同时，将推理分量比例降至 0.922。禁用候选晋升，或用参数匹配替代功能匹配，都会退化为全私有的高存储占用配置，表明原始参数相似性无法刻画 LoRA 分量之间的功能等价性。随机匹配将比例压缩至 0.211，但显著降低了准确率，因此收益来自功能响应对齐，而非任意共享。
+
+\section{结论与展望}
+
+本文表明，在冻结视觉主干网络的持续适配中，无须以完整适配器粒度存储 LoRA 更新。通过比较秩一分量在统一探测缓冲区上的残差响应，FACADE 将跨任务重复出现的适配功能转化为可路由的共享原子，在保持接近逐任务 LoRA 准确率的同时，降低推理阶段的适配器存储占用。\emph{局限性。} FACADE 目前假设采用提供任务标识的任务增量评估，聚焦于第一视角感知分类而非闭环控制，并且仍需要训练阶段的候选缓存。无需任务标识的部署可利用冻结的视觉特征选择任务头及其原子路由，在不改变原子构建方式的情况下复用现有原子库。未来工作将在更长的第一视角任务流以及导航与操作任务中评估这一扩展。
+
+\section*{致谢}
+
+本研究获得广东省普通高校人工智能（智能机器人）领域重点项目［项目编号：2025ZDZX3041］及肇庆学院大数据工程技术中心创新研究团队的支持。
+
+\begin{thebibliography}{99}
+
+\bibitem{wang2024comprehensive}
+L.~Wang, X.~Zhang, H.~Su，及 J.~Zhu, “持续学习综述：理论、方法与应用,” \emph{IEEE 模式分析与机器智能汇刊}, 第 46 卷, 第 8 期, 第 5362--5383 页, 2024.
+
+\bibitem{grauman2022ego4d}
+K.~Grauman, A.~Westbury, E.~Byrne, Z.~Chavis, A.~Furnari, R.~Girdhar, J.~Hamburger, H.~Jiang, M.~Liu, X.~Liu, M.~Martin, T.~Nagarajan, I.~Radosavovic, S.~Ryan, J.~Shan, M.~Wray, M.~Xu, E.~Zhongcong, C.~Zhao, S.~Bansal, D.~Batra, V.~Cartillier, S.~Crandall, D.~Damen, G.~M.~Farinella, C.~Fuegen, B.~Ghanem, V.~K.~Ithapu, C.~Jawahar, H.~Joo, K.~Kitani, H.~Li, R.~Newcombe, A.~Oliva, H.~S.~Park, J.~M.~Rehg, Y.~Sato, J.~Shi, M.~Z.~Shou, A.~Torralba, L.~Torresani, M.~Yan，及 J.~Malik, “Ego4D：通过 3,000 小时第一视角视频环游世界,” 载于 \emph{IEEE/CVF 计算机视觉与模式识别会议（CVPR）论文集}, 2022, 第 18995--19012 页.
+
+\bibitem{savva2019habitat}
+M.~Savva, A.~Kadian, O.~Maksymets, Y.~Zhao, E.~Wijmans, B.~Jain, J.~Straub, J.~Liu, V.~Koltun, J.~Malik, D.~Parikh，及 D.~Batra, “Habitat：面向具身人工智能研究的平台,” 载于 \emph{IEEE/CVF 国际计算机视觉会议（ICCV）论文集}, 2019, 第 9339--9347 页.
+
+\bibitem{wen2026impact}
+D.~Wen, Z.~Zhong, D.~Schneider, M.~Zaremski, L.~Kunzmann, Y.~Shi, R.~Liu, Y.~Chen, J.~Zheng, J.~Li, \emph{等}, “IMPACT：面向工业装配中多粒度人类流程动作理解的数据集,” \emph{arXiv 预印本 arXiv:2604.10409}, 2026.
+
+\bibitem{houlsby2019parameter}
+N.~Houlsby, A.~Giurgiu, S.~Jastrzebski, B.~Morrone, Q.~de Laroussilhe, A.~Gesmundo, M.~Attariyan，及 S.~Gelly, “面向自然语言处理的参数高效迁移学习,” 载于 \emph{国际机器学习会议（ICML）论文集}, 2019, 第 2790--2799 页.
+
+\bibitem{pfeiffer2021adapterfusion}
+J.~Pfeiffer, A.~Ruckl\'{e}, C.~Poth, A.~Kamath, I.~Vuli\'{c}, S.~Ruder, K.~Cho，及 I.~Gurevych, “AdapterFusion：面向迁移学习的无损任务组合,” 载于 \emph{计算语言学协会欧洲分会会议（EACL）论文集}, 2021, 第 487--503 页.
+
+\bibitem{lester2021power}
+B.~Lester, R.~Al-Rfou，及 N.~Constant, “规模对参数高效提示调优的作用,” 载于 \emph{自然语言处理实证方法会议（EMNLP）论文集}, 2021, 第 3045--3059 页.
+
+\bibitem{hu2022lora}
+E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang，及 W.~Chen, “LoRA：大语言模型的低秩适配,” 载于 \emph{国际学习表征会议（ICLR）论文集}, 2022.
+
+\bibitem{wang2022learning}
+Z.~Wang, Z.~Zhang, C.-Y. Lee, H.~Zhang, R.~Sun, X.~Ren, G.~Su, V.~Perot, J.~Dy，及 T.~Pfister, “面向持续学习的提示学习,” 载于 \emph{IEEE/CVF 计算机视觉与模式识别会议（CVPR）论文集}, 2022, 第 139--149 页.
+
+\bibitem{wang2022dualprompt}
+Z.~Wang, Z.~Zhang, S.~Ebrahimi, R.~Sun, H.~Zhang, C.-Y. Lee, X.~Ren, G.~Su, V.~Perot, J.~Dy，及 T.~Pfister, “DualPrompt：面向无回放持续学习的互补提示,” 载于 \emph{欧洲计算机视觉会议（ECCV）论文集}, 2022, 第 631--648 页.
+
+\bibitem{chen2024duallora}
+H.~Chen, J.~Li, W.~Zhuang, C.~Chen，及 L.~Lyu, “采用动态记忆的无回放持续低秩适配,” \emph{arXiv 预印本 arXiv:2411.00623}, 2024.
+
+\bibitem{liang2024inflora}
+Y.-S. Liang 及 W.-J. Li, “InfLoRA：面向持续学习的无干扰低秩适配,” 载于 \emph{IEEE/CVF 计算机视觉与模式识别会议（CVPR）论文集}, 2024, 第 23638--23647 页.
+
+\bibitem{dosovitskiy2021image}
+A.~Dosovitskiy, L.~Beyer, A.~Kolesnikov, D.~Weissenborn, X.~Zhai, T.~Unterthiner, M.~Dehghani, M.~Minderer, G.~Heigold, S.~Gelly, J.~Uszkoreit，及 N.~Houlsby, “一幅图像相当于 16x16 个词：用于大规模图像识别的 Transformer,” 载于 \emph{国际学习表征会议（ICLR）论文集}, 2021.
+
+\bibitem{deng2009imagenet}
+J.~Deng, W.~Dong, R.~Socher, L.-J. Li, K.~Li，及 L.~Fei-Fei, “ImageNet：大规模层次化图像数据库,” 载于 \emph{IEEE 计算机视觉与模式识别会议（CVPR）论文集}, 2009, 第 248--255 页.
+
+\bibitem{krizhevsky2009learning}
+A.~Krizhevsky, “从微小图像中学习多层特征,” 多伦多大学，技术报告, 2009.
+
+\bibitem{hendrycks2021many}
+D.~Hendrycks, S.~Basart, N.~Mu, S.~Kadavath, F.~Wang, E.~Dorundo, R.~Desai, T.~Zhu, S.~Parajuli, M.~Guo, D.~Song, J.~Steinhardt，及 J.~Gilmer, “鲁棒性的多种面貌：对分布外泛化的批判性分析,” 载于 \emph{IEEE/CVF 国际计算机视觉会议（ICCV）论文集}, 2021, 第 8340--8349 页.
+
+\bibitem{loshchilov2019decoupled}
+I.~Loshchilov 及 F.~Hutter, “解耦权重衰减正则化,” 载于 \emph{国际学习表征会议（ICLR）论文集}, 2019.
+
+\bibitem{moram2025}
+H.~Lu, C.~Zhao, M.~Xue, L.~Yao, K.~Moore，及 D.~Gong, “积少成多：通过秩一联想记忆专家的增量混合实现持续学习,” 载于 \emph{国际机器学习会议（ICML）论文集}, 2026.
+
+\bibitem{litelora2026}
+T.~Dieudonn\'{e}, G.~Lanzillotta, E.~Simsar, L.~Barinka，及 T.~Hofmann, “当一个适配器代表多个适配器：发现持续微调中的低秩冗余,” 载于 \emph{ICML 人工智能低秩表征关联研讨会（ColorAI）论文集}, 2026.
+
+\end{thebibliography}
+
+\end{document}
