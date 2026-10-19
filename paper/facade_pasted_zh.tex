@@ -14,7 +14,7 @@
 \addtolength{\textheight}{-0.10in}
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
-\newcommand{\tabnote}[1]{\vspace{0.25em}\par\footnotesize\emph{注：} #1}
+\newcommand{\tabnote}[1]{\vspace{0.25em}\par\footnotesize\emph{Note:} #1}
 
 \renewcommand{\abstractname}{摘要}
 \renewcommand{\IEEEkeywordsname}{关键词}
@@ -80,7 +80,7 @@ Shiru Li\IEEEauthorrefmark{1}}
 \begin{figure*}[tp]
     \centering
     \includegraphics[width=0.95\textwidth]{facade_flow.png}%
-    \caption{FACADE 概览。对于每个任务，FACADE 训练临时 LoRA，将其分解为秩一原子，并在统一探测缓冲区上匹配残差响应签名，以构建共享与私有原子的路由。}
+    \caption{Overview of FACADE. For each task, FACADE trains a temporary LoRA, decomposes it into rank-one atoms, and matches residual-response signatures on a unified probe buffer to build shared/private routes.}
     \label{fig:facade_flow}
 \end{figure*}
 
@@ -164,51 +164,51 @@ Shiru Li\IEEEauthorrefmark{1}}
 \setlength{\aboverulesep}{3pt}
 \setlength{\belowrulesep}{3pt}
 \renewcommand{\arraystretch}{0.95}
-\caption{标准视觉与第一视角任务增量设置下的主要结果。准确率报告为 3 个随机种子下的均值 $\pm$ 标准差（\%）。}
+\caption{Main results under standard visual and egocentric task-incremental settings. Accuracies are reported as mean $\pm$ standard deviation over 3 seeds (\%).}
 \label{tab:main_results_en_full}
 \resizebox{\textwidth}{!}{%
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccc@{}}
 \toprule
-数据集 & 方法 & {平均准确率} & {分量数} & {比例} \\
+Dataset & Method & {Avg Acc} & {Components} & {Ratio} \\
 \midrule
 \multirow{5}{*}{CIFAR-100 20T}
-& 线性探测 & $92.97\pm0.55$ & $0\pm0$ & $0.000\pm0.000$ \\
-& 独立 LoRA & $94.60\pm0.79$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& Linear Probe & $92.97\pm0.55$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $94.60\pm0.79$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & DualLoRA & $90.62\pm0.98$ & $2016\pm0$ & $1.050\pm0.000$ \\
 & InfLoRA & $94.30\pm1.00$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $94.68\pm1.01$ & $1753\pm18$ & $0.913\pm0.009$ \\
 \midrule
 \multirow{5}{*}{ImageNet-R 20T}
-& 线性探测 & $69.32\pm0.22$ & $0\pm0$ & $0.000\pm0.000$ \\
-& 独立 LoRA & $78.80\pm0.37$ & $1920\pm0$ & $1.000\pm0.000$ \\
+& Linear Probe & $69.32\pm0.22$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $78.80\pm0.37$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & DualLoRA & $74.56\pm0.75$ & $2016\pm0$ & $1.050\pm0.000$ \\
 & InfLoRA & $79.75\pm0.84$ & $1920\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $78.58\pm0.60$ & $1729\pm3$ & $0.900\pm0.002$ \\
 \midrule
 \multirow{5}{*}{ImageNet-R 40T}
-& 线性探测 & $75.09\pm0.66$ & $0\pm0$ & $0.000\pm0.000$ \\
-& 独立 LoRA & $81.44\pm0.84$ & $3840\pm0$ & $1.000\pm0.000$ \\
+& Linear Probe & $75.09\pm0.66$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $81.44\pm0.84$ & $3840\pm0$ & $1.000\pm0.000$ \\
 & DualLoRA & $78.19\pm0.98$ & $3936\pm0$ & $1.025\pm0.000$ \\
 & InfLoRA & $82.73\pm1.15$ & $3840\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $81.02\pm0.28$ & $3085\pm47$ & $0.803\pm0.012$ \\
 \midrule
 \multirow{5}{*}{Embodied-Ego 10T}
-& 线性探测 & $33.80\pm1.08$ & $0\pm0$ & $0.000\pm0.000$ \\
-& 独立 LoRA & $35.90\pm1.25$ & $960\pm0$ & $1.000\pm0.000$ \\
+& Linear Probe & $33.80\pm1.08$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $35.90\pm1.25$ & $960\pm0$ & $1.000\pm0.000$ \\
 & DualLoRA & $34.73\pm1.82$ & $1056\pm0$ & $1.100\pm0.000$ \\
 & InfLoRA & $34.90\pm1.57$ & $960\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ \\
 \midrule
 \multirow{5}{*}{Embodied-Ego-B 10T}
-& 线性探测 & $40.59\pm1.79$ & $0\pm0$ & $0.000\pm0.000$ \\
-& 独立 LoRA & $44.56\pm1.76$ & $960\pm0$ & $1.000\pm0.000$ \\
+& Linear Probe & $40.59\pm1.79$ & $0\pm0$ & $0.000\pm0.000$ \\
+& Independent LoRA & $44.56\pm1.76$ & $960\pm0$ & $1.000\pm0.000$ \\
 & DualLoRA & $39.37\pm4.02$ & $1056\pm0$ & $1.100\pm0.000$ \\
 & InfLoRA & $44.19\pm1.96$ & $960\pm0$ & $1.000\pm0.000$ \\
 & \textbf{FACADE} & $44.07\pm3.37$ & $877\pm8$ & $0.913\pm0.008$ \\
 \bottomrule
 \end{tabular*}
 }
-\tabnote{Embodied-Ego 和 Embodied-Ego-B 是由 IMPACT 第一视角帧构建的少样本协议，二者的动作类别互不重叠。分量数表示推理阶段共享与私有秩分量的总数；比例以秩为 4 的独立 LoRA 为参照。任务头为所有方法共有的配置，不计入统计。}
+\tabnote{Embodied-Ego and Embodied-Ego-B are low-shot protocols constructed from IMPACT ego-view frames with non-overlapping action classes. Components denote inference-time shared+private rank components; Ratio is relative to rank-4 Independent LoRA. Task heads are shared by all methods and are not counted.}
 \end{table*}
 
 我们在任务增量持续适配设置下评估 FACADE：任务依次到来，测试时提供任务标识，并使用对应任务头和任务专有适配器存储进行评估。本文不评估任务推断或类别增量分类。标准视觉序列包括每个任务含 5 个类别的 Split CIFAR-100~\cite{krizhevsky2009learning} 20T，以及每个任务分别含 10/5 个类别的 Split ImageNet-R~\cite{hendrycks2021many,wang2022dualprompt} 20T/40T。第一视角序列通过采样 IMPACT~\cite{wen2026impact} 第一视角帧构建：\textbf{Embodied-Ego 10T} 使用 50 个动作类别，每个任务含 5 个类别，每类使用 20/20 帧训练与测试样本；\textbf{Embodied-Ego-B 10T} 使用与前者不重叠的第 51--100 类，每类使用 18/18 帧训练与测试样本。这些划分由本文固定，而非 IMPACT 预先定义，旨在单独考察前端适配器存储开销，不评估闭环控制。
@@ -258,7 +258,7 @@ Shiru Li\IEEEauthorrefmark{1}}
         \centering
         \includegraphics[width=\linewidth]{deployment_accuracy.png}
     \end{minipage}
-    \caption{FACADE-Mem 的 FP16 推理阶段适配器存储占用与平均准确率。误差条表示 3 个随机种子下的标准差。}
+    \caption{FP16 inference-time adapter memory and average accuracy of FACADE-Mem. Error bars denote standard deviation over 3 seeds.}
     \label{fig:deployment_footprint_en}
 \end{figure}
 
@@ -273,24 +273,24 @@ Shiru Li\IEEEauthorrefmark{1}}
 \setlength{\aboverulesep}{2pt}
 \setlength{\belowrulesep}{2pt}
 \renewcommand{\arraystretch}{0.95}
-\caption{长期或多设备部署下 FP16 推理阶段适配器存储占用的估计值。}
+\caption{Estimated FP16 inference-time adapter memory for long-term or multi-device deployment.}
 \label{tab:deployment_projection_en}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
 \toprule
-{设置} & {$N$} & {独立 LoRA} & {FACADE-Mem} & {节省量} \\
+{Setting} & {$N$} & {Independent} & {FACADE-Mem} & {Saved} \\
 \midrule
 \multirow{3}{*}{ViT-B}
 & $10^4$ & 2.95 GB & 0.88 GB & 2.06 GB \\
 & $10^5$ & 29.49 GB & 8.85 GB & 20.64 GB \\
 & $10^6$ & 294.91 GB & 88.47 GB & 206.44 GB \\
 \midrule
-\multirow{3}{*}{20 MB/任务}
+\multirow{3}{*}{20 MB/task}
 & $10^4$ & 200.00 GB & 60.00 GB & 140.00 GB \\
 & $10^5$ & 2.00 TB & 600.00 GB & 1.40 TB \\
 & $10^6$ & 20.00 TB & 6.00 TB & 14.00 TB \\
 \bottomrule
 \end{tabular*}
-\tabnote{$N$ 表示需存储的任务适配器实例数。仅统计 FP16 LoRA 适配器权重。FACADE-Mem 使用固定的 $\rho=0.30$，不外推在更长序列中观测到的比例递减趋势。}
+\tabnote{$N$ denotes the number of task-adapter instances to store. Only FP16 LoRA adapter weights are counted. FACADE-Mem uses a fixed $\rho=0.30$ and does not extrapolate the decreasing ratio observed in longer sequences.}
 \end{table}
 
 若将训练阶段的候选池计入，FACADE 在 CIFAR-100 20T、ImageNet-R 20T 和 ImageNet-R 40T 上的总分量比例分别为 1.597、1.722 和 1.147。在探测样本与秩预算固定时，每个任务的签名刷新与匹配开销随共享池和候选池规模线性增长。这些操作仅在任务边界执行；候选缓存与基于探测的匹配均不进入推理路径。对于更长的任务流，可通过候选老化或保留前 $k$ 个候选的策略，限制候选存储与搜索开销，同时保留现有路由所使用的私有原子。
@@ -309,21 +309,21 @@ Shiru Li\IEEEauthorrefmark{1}}
 \setlength{\aboverulesep}{2pt}
 \setlength{\belowrulesep}{2pt}
 \renewcommand{\arraystretch}{0.95}
-\caption{Embodied-Ego 10T 上的关键消融实验。结果为 3 个随机种子下的均值 $\pm$ 标准差。}
+\caption{Key ablations on Embodied-Ego 10T. Results are mean $\pm$ standard deviation over 3 seeds.}
 \label{tab:ablation_en}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
-变体 & {准确率$\uparrow$} & {分量数$\downarrow$} & {比例$\downarrow$} & {共享数} & {对齐数} \\
+Variant & {Acc$\uparrow$} & {Comp$\downarrow$} & {Ratio$\downarrow$} & {Shared} & {Align.} \\
 \midrule
-\textbf{完整 FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ & $39\pm4$ & $74.7\pm5.7$ \\
-不使用候选晋升 & $35.87\pm1.44$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
-参数匹配 & $35.50\pm1.30$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
-随机匹配 & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $756.7\pm0.6$ \\
+\textbf{Full FACADE} & $35.63\pm1.51$ & $885\pm6$ & $0.922\pm0.006$ & $39\pm4$ & $74.7\pm5.7$ \\
+w/o candidate promotion & $35.87\pm1.44$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
+Parameter matching & $35.50\pm1.30$ & $960\pm0$ & $1.000\pm0.000$ & $0\pm0$ & $0.0\pm0.0$ \\
+Random matching & $33.23\pm0.95$ & $203\pm1$ & $0.211\pm0.001$ & $147\pm6$ & $756.7\pm0.6$ \\
 \bottomrule
 \end{tabular}
 }
-\tabnote{分量数表示推理阶段共享与私有分量的总数；比例以 960 个全私有分量为参照计算。}
+\tabnote{Comp. denotes inference-time shared+private components; Ratio is computed relative to 960 all-private components.}
 \end{table}
 
 完整 FACADE 在几乎保持全私有方案准确率的同时，将推理分量比例降至 0.922。禁用候选晋升，或用参数匹配替代功能匹配，都会退化为全私有的高存储占用配置，表明原始参数相似性无法刻画 LoRA 分量之间的功能等价性。随机匹配将比例压缩至 0.211，但显著降低了准确率，因此收益来自功能响应对齐，而非任意共享。
