@@ -1,0 +1,104 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="results" name="核心成果对比">
+    <mxGraphModel grid="0" page="1" pageScale="1" pageWidth="1100" pageHeight="980" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="核心成果：减少重复权重，保留识别能力" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=34;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="18" width="1040" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="箭头左：独立 LoRA  ｜  箭头右：FACADE（默认配置）" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=0;fontColor=#718096;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="76" width="1020" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="header_bg" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EEF5FC;strokeColor=none;fontSize=26;fontStyle=0;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="132" width="1040" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="dataset_header" value="任务序列" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="48" y="143" width="260" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="component_header" value="适配器分量数" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="332" y="143" width="330" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="accuracy_header" value="最终平均准确率" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="696" y="143" width="348" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="imagenet_bg" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#EDF7F4;strokeColor=none;fontSize=26;fontStyle=0;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="206" width="1040" height="138" as="geometry" />
+        </mxCell>
+        <mxCell id="imagenet_name" value="ImageNet-R&lt;br&gt;40个任务" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="45" y="230" width="265" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="imagenet_components" value="3840 → 3085" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=34;fontStyle=1;fontColor=#258C83;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="330" y="229" width="335" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="imagenet_saving" value="减少约19.7%" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#258C83;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="330" y="288" width="335" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="imagenet_accuracy" value="81.44% → 81.02%" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="690" y="232" width="360" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="imagenet_accuracy_delta" value="下降0.42个百分点" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=22;fontStyle=0;fontColor=#718096;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="690" y="288" width="360" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ego_bg" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F2F6FB;strokeColor=none;fontSize=26;fontStyle=0;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="362" width="1040" height="138" as="geometry" />
+        </mxCell>
+        <mxCell id="ego_name" value="Embodied-Ego&lt;br&gt;10个任务" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="45" y="386" width="265" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ego_components" value="960 → 885" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=34;fontStyle=1;fontColor=#258C83;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="330" y="385" width="335" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="ego_saving" value="约少存75个分量" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#258C83;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="330" y="444" width="335" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ego_accuracy" value="35.90% → 35.63%" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="690" y="388" width="360" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="ego_accuracy_delta" value="下降0.27个百分点" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=22;fontStyle=0;fontColor=#718096;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="690" y="444" width="360" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="egob_bg" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#F2F6FB;strokeColor=none;fontSize=26;fontStyle=0;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="518" width="1040" height="138" as="geometry" />
+        </mxCell>
+        <mxCell id="egob_name" value="Embodied-Ego-B&lt;br&gt;10个任务" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="45" y="542" width="265" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="egob_components" value="960 → 877" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=34;fontStyle=1;fontColor=#258C83;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="330" y="541" width="335" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="egob_saving" value="约少存83个分量" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#258C83;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="330" y="600" width="335" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="egob_accuracy" value="44.56% → 44.07%" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="690" y="544" width="360" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="egob_accuracy_delta" value="下降0.49个百分点" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=22;fontStyle=0;fontColor=#718096;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="690" y="600" width="360" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="five_sequences" value="五组任务序列中，默认配置均减少分量，幅度约7.8%–19.7%。" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#258C83;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="35" y="680" width="1030" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="memory_bg" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF6E8;strokeColor=none;fontSize=26;fontStyle=0;fontColor=#243D5B;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="744" width="1040" height="128" as="geometry" />
+        </mxCell>
+        <mxCell id="memory_label" value="存储优先配置  FACADE-Mem" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#B57824;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="55" y="756" width="990" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="memory_value" value="仅保留约28%–31%的分量" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=26;fontStyle=1;fontColor=#B57824;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="55" y="802" width="600" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="memory_cost" value="需接受更大的精度损失" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=22;fontStyle=0;fontColor=#B57824;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="675" y="805" width="365" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="source_note" value="数值为三个随机种子的均值（分量数取整）；完整均值及标准差见所附论文表I。" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=22;fontStyle=0;fontColor=#718096;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="35" y="896" width="1030" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="scope_note" value="分量统计覆盖全部已学任务的共享与私有权重，不包含基础模型、分类头及训练缓存。" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=22;fontStyle=0;fontColor=#718096;fontFamily=Microsoft YaHei;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="35" y="936" width="1030" height="30" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
