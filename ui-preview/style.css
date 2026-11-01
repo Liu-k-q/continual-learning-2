@@ -4,3 +4,5 @@
 
 /* Keep the compact interface focused on controls and results. */
 .sidebar-bottom .motion-setting{margin-top:20px}.brand{min-height:37px}.intro h1{margin:0;font-size:29px;letter-spacing:0}.image-caption h3{margin:0}.metrics{padding-top:20px;padding-bottom:20px}.metrics strong{margin-bottom:0}.result{padding-bottom:16px}.panel-head h2{font-size:13px}.image-caption h3{font-size:23px}.confidence,.resource-heading,.metrics span{font-size:11px}.spacious>h2{font-size:23px}
+
+.sidebar nav{margin-top:36px}@media(max-width:800px){.sidebar nav{margin-top:15px}}
