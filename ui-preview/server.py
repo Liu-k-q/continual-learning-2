@@ -15,7 +15,7 @@ WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 SOURCES = [ROOT / 'outputs/embodied_ego_e3_allseeds', ROOT / 'outputs/embodied_ego_b_e3']
 DATA = {'embodied_ego': ROOT / 'data/embodied-ego', 'embodied_ego_b': ROOT / 'data/embodied-ego-b'}
-METHODS = {'facade': 'FACADE', 'baseline_a': '独立 LoRA', 'baseline_b': '顺序 LoRA', 'linear_probe': 'Linear Probe', 'dual_lora': 'DualLoRA', 'inflora': 'InfLoRA'}
+METHODS = {'facade': 'FACADE', 'baseline_a': '独立 LoRA', 'baseline_b': '单共享 LoRA', 'linear_probe': 'Linear Probe', 'dual_lora': 'DualLoRA', 'inflora': 'InfLoRA'}
 
 
 def clean(value):
@@ -53,6 +53,8 @@ def locate(rid):
 
 def load(path):
     obj = clean(json.loads(path.read_text(encoding='utf-8-sig')))
+    if not isinstance(obj, dict):
+        raise ValueError('实验记录必须是 JSON 对象。')
     config = obj.get('config', {})
     results = obj.get('results', {})
     if not isinstance(config, dict) or not isinstance(results, dict) or len(results) != 1:
@@ -60,6 +62,13 @@ def load(path):
     method, result = next(iter(results.items()))
     if not isinstance(result, dict):
         raise ValueError('方法结果必须是对象。')
+    for field in ('alignment_records', 'promotion_records'):
+        events = result.get(field, [])
+        if not isinstance(events, list) or any(not isinstance(e, dict) for e in events):
+            raise ValueError(f'{field} 必须为事件对象列表。')
+    for event in result.get('alignment_records', []):
+        if not all(isinstance(event.get(k), str) for k in ('layer_name', 'local_component_id', 'shared_component_id')) or not isinstance(event.get('task_id'), int):
+            raise ValueError('匹配事件缺少有效的任务、层或组件标识。')
     matrix = result.get('accuracy_matrix')
     if not isinstance(matrix, list) or not matrix or not all(isinstance(row, list) for row in matrix):
         raise ValueError('缺少有效准确率矩阵。')
@@ -89,7 +98,7 @@ def index():
         try:
             r = load(p)
             records.append({k: v for k, v in r.items() if k not in ('result', 'config')})
-        except (ValueError, TypeError, KeyError) as e:
+        except (ValueError, TypeError, KeyError, OSError) as e:
             records.append({'id': record_id(p), 'source': p.relative_to(ROOT).as_posix(), 'status': 'invalid', 'error': str(e)})
     return {'records': records, 'sources': [p.relative_to(ROOT).as_posix() for p in SOURCES], 'mode': 'read-only'}
 
@@ -223,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--port', type=int, default=8766)
+    parser.add_argument('--port', type=int, default=8765)
     args = parser.parse_args()
     print(f'FACADE workspace: http://127.0.0.1:{args.port}', flush=True)
     ThreadingHTTPServer(('127.0.0.1', args.port), Handler).serve_forever()

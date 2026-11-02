@@ -1,4 +1,4 @@
-param([int]$Port = 8766)
+param([int]$Port = 8765)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $env:PYTHONDONTWRITEBYTECODE = '1'
